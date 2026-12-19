@@ -6,34 +6,51 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 
 /**
- * Offline AI segmentation scaffold for Android (100% free via ONNX Runtime Mobile).
- * Place `isnet-general-use.onnx` (fast daily) or `birefnet-lite.onnx` (ultra quality)
- * inside `app/src/main/assets/`.
+ * Offline AI segmentation scaffold for Android (ONNX Runtime Mobile).
+ *
+ * The current repository contains no model asset or tensor preprocessing/inference
+ * pipeline yet. These methods report that limitation instead of silently returning
+ * the unchanged source image as if background removal had succeeded.
  */
 class BackgroundRemover(private val context: Context) {
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
     private var session: OrtSession? = null
 
-    fun loadModel(assetName: String = "isnet-general-use.onnx") {
-        val modelBytes = context.assets.open(assetName).use { it.readBytes() }
-        val opts = OrtSession.SessionOptions()
-        session = env.createSession(modelBytes, opts)
+    fun loadModel(assetName: String = "isnet-general-use.onnx"): Boolean {
+        return try {
+            val modelBytes = context.assets.open(assetName).use { it.readBytes() }
+            val opts = OrtSession.SessionOptions()
+            session?.close()
+            session = env.createSession(modelBytes, opts)
+            true
+        } catch (_: Exception) {
+            session = null
+            false
+        }
     }
 
-    /**
-     * Pipeline:
-     * 1. Resize copy to model input (1024x1024) & normalize to FloatTensor (NCHW).
-     * 2. Run ONNX inference to produce alpha matte.
-     * 3. Resize matte back to FULL native original resolution.
-     * 4. Apply edge color decontamination & composite onto transparent PNG or pure #FFFFFF.
-     */
+    fun removeBackgroundOnnx(original: Bitmap, cutoutWhiteBg: Boolean): Result<Bitmap> =
+        Result.failure(
+            UnsupportedOperationException(
+                "ONNX-модель може завантажитися, але pipeline сегментації та створення alpha-mask ще не реалізований."
+            )
+        )
+
+    fun sendToPcBridge(original: Bitmap, bridgeUrl: String, cutoutWhiteBg: Boolean): Result<Bitmap> =
+        Result.failure(
+            UnsupportedOperationException(
+                "ПК Wi-Fi місток ще не реалізований у цьому проєкті."
+            )
+        )
+
+    /** Legacy placeholder retained for compatibility; it does not remove the background. */
     fun removeBackgroundStub(original: Bitmap): Bitmap {
-        // Ready to connect tensor preprocessing once .onnx model is placed in assets/
         check(session != null) { "Спочатку завантажте .onnx модель через loadModel()" }
         return original.copy(Bitmap.Config.ARGB_8888, true)
     }
 
     fun close() {
         session?.close()
+        session = null
     }
 }

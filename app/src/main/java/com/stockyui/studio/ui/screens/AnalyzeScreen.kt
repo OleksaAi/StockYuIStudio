@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.PhotoRetouchExpert
+import com.stockyui.studio.engine.BackgroundRemover
 import com.stockyui.studio.engine.StudioState
 import com.stockyui.studio.engine.UltraExportEngine
 import com.stockyui.studio.ui.theme.*
@@ -38,6 +39,8 @@ fun AnalyzeScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val bgRemover = remember(context) { BackgroundRemover(context) }
+    DisposableEffect(bgRemover) { onDispose { bgRemover.close() } }
     var showOriginal by remember { mutableStateOf(false) }
     var chatInput by remember { mutableStateOf("") }
     var expertApiKey by remember { mutableStateOf("") }
@@ -212,22 +215,40 @@ fun AnalyzeScreen(
                     "☀️ Виправити світло" to "Проаналізуй експозицію, світла й тіні. Виправ освітлення природно, збережи деталі.",
                     "🎨 Баланс кольорів" to "Виправ баланс білого, температуру й насиченість. Збережи природні кольори.",
                     "🔍 Різкість і шум" to "Оціни різкість і шум. Підбери помірні налаштування без ореолів та втрати деталей.",
-                    "🛍️ Підготовка до стоку" to "Підготуй фото до комерційного фотостоку: чиста професійна корекція без надмірної обробки. Не змінюй зміст сцени."
+                    "🛍️ Підготовка до стоку" to "Підготуй фото до комерційного фотостоку: чиста професійна корекція без надмірної обробки. Не змінюй зміст сцени.",
+                    "✂️ Видалити фон" to "ВИДАЛИТИ_ФОН_ЛОКАЛЬНО"
                 )
                 quick.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         pair.forEach { item ->
                             OutlinedButton(enabled = !expertBusy && state.originalFullBitmap != null, onClick = {
                                 scope.launch {
-                                    val bitmap = state.originalFullBitmap ?: return@launch
-                                    expertBusy = true
-                                    state.chatLog.add("Ти: " + item.second)
-                                    val result = withContext(Dispatchers.IO) { PhotoRetouchExpert.suggest(bitmap, item.second, state.params, expertApiKey) }
-                                    result.onSuccess { advice ->
-                                        state.updateParams(advice.params, true)
-                                        state.chatLog.add("AI-експерт: " + advice.explanation)
-                                    }.onFailure { state.chatLog.add("AI-експерт: " + (it.message ?: "Помилка аналізу")) }
-                                    expertBusy = false
+                                    if (item.second == "ВИДАЛИТИ_ФОН_ЛОКАЛЬНО") {
+                                        val source = state.renderFullResolution() ?: return@launch
+                                        expertBusy = true
+                                        state.isBusy = true
+                                        state.chatLog.add("Ти: Видалити фон")
+                                        state.chatLog.add("AI-експерт: видаляю фон локально на телефоні…")
+                                        val cutout = withContext(Dispatchers.IO) { bgRemover.removeBackgroundOnnx(source, state.cutoutWhiteBg) }
+                                        cutout.onSuccess {
+                                            state.replaceWithCutout(it, "Фон видалено локально за допомогою U2NetP.")
+                                            state.chatLog.add("AI-експерт: фон видалено. Фото не надсилалося в хмару.")
+                                        }.onFailure {
+                                            state.chatLog.add("AI-експерт: не вдалося видалити фон: " + (it.message ?: "помилка обробки"))
+                                        }
+                                        state.isBusy = false
+                                        expertBusy = false
+                                    } else {
+                                        val bitmap = state.originalFullBitmap ?: return@launch
+                                        expertBusy = true
+                                        state.chatLog.add("Ти: " + item.second)
+                                        val result = withContext(Dispatchers.IO) { PhotoRetouchExpert.suggest(bitmap, item.second, state.params, expertApiKey) }
+                                        result.onSuccess { advice ->
+                                            state.updateParams(advice.params, true)
+                                            state.chatLog.add("AI-експерт: " + advice.explanation)
+                                        }.onFailure { state.chatLog.add("AI-експерт: " + (it.message ?: "Помилка аналізу")) }
+                                        expertBusy = false
+                                    }
                                 }
                             }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
                                 Text(item.first, color = SandAccent, fontSize = 10.sp)

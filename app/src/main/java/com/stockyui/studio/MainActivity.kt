@@ -1,19 +1,30 @@
 package com.stockyui.studio
 
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.stockyui.studio.engine.StudioState
+import com.stockyui.studio.ui.screens.AnalyzeScreen
+import com.stockyui.studio.ui.screens.ExportScreen
+import com.stockyui.studio.ui.screens.GimpScreen
 import com.stockyui.studio.ui.screens.HomeScreen
+import com.stockyui.studio.ui.screens.InspireScreen
 import com.stockyui.studio.ui.theme.*
 
 class MainActivity : ComponentActivity() {
@@ -21,7 +32,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             StockYuITheme {
+                val context = LocalContext.current
+                val studioState = remember { StudioState() }
                 var currentTab by remember { mutableStateOf("home") }
+
+                val pickPhotoLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.GetContent()
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        runCatching {
+                            val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                val src = ImageDecoder.createSource(context.contentResolver, uri)
+                                ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+                                    decoder.isMutableRequired = true
+                                }
+                            } else {
+                                @Suppress("DEPRECATION")
+                                MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                            }
+                            val name = uri.lastPathSegment ?: "stock_photo"
+                            studioState.setNewPhoto(bmp, name)
+                        }.onFailure {
+                            studioState.statusMessage = "Не вдалося відкрити фото: ${it.message}"
+                        }
+                    }
+                }
+
                 Scaffold(
                     containerColor = ForestBg,
                     bottomBar = {
@@ -47,30 +83,21 @@ class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                         when (currentTab) {
                             "home" -> HomeScreen(onNavigate = { currentTab = it })
-                            else -> ModulePlaceholder(currentTab)
+                            "analyze" -> AnalyzeScreen(
+                                state = studioState,
+                                onPickPhoto = { pickPhotoLauncher.launch("image/*") },
+                                onGoGimp = { currentTab = "gimp" }
+                            )
+                            "gimp" -> GimpScreen(
+                                state = studioState,
+                                onPickPhoto = { pickPhotoLauncher.launch("image/*") }
+                            )
+                            "inspire" -> InspireScreen()
+                            "export" -> ExportScreen(state = studioState)
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ModulePlaceholder(tab: String) {
-    val label = when (tab) {
-        "analyze" -> "Аналіз якості (QualityInspector.kt + автовиправлення)"
-        "gimp" -> "GIMP Studio (BackgroundRemover.kt ONNX + ПК Wi-Fi місток)"
-        "inspire" -> "Авторське натхнення (шпаргалки + 10 домашніх ніш)"
-        "export" -> "Стоки / SFTP (UltraExportEngine.kt + SftpUploader.kt)"
-        else -> tab
-    }
-    Box(
-        modifier = Modifier.fillMaxSize().background(ForestBg).padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(colors = CardDefaults.cardColors(containerColor = ForestCard)) {
-            Text(label, modifier = Modifier.padding(20.dp), color = CreamText)
         }
     }
 }

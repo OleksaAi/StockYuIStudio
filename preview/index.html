@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17251f"><title>StockYuIStudio — iPhone Preview</title>
+<style>
+:root{--bg:#101914;--panel:#1b2922;--panel2:#24352b;--text:#f4f0df;--muted:#b7c3b8;--accent:#c6d6a4;--line:#3b5144}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+header{padding:calc(16px + env(safe-area-inset-top)) 16px 14px;background:#17251f;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}
+.brand{font-size:19px;font-weight:800;letter-spacing:.3px}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+main{padding:14px;max-width:760px;margin:auto}.notice{background:#2a382d;border:1px solid #65785e;border-radius:14px;padding:12px;color:#e5eddb;font-size:12px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:14px;margin:12px 0}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px;color:var(--accent)}
+button,.filebtn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:11px 13px;font-weight:650;font-size:13px}
+.primary{background:var(--accent);color:#17251f;border:0}.small{font-size:11px;color:var(--muted)}input,textarea{width:100%;background:#111b15;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;margin:5px 0 10px;font:inherit}textarea{min-height:76px}
+#photoBox{min-height:170px;border:1px dashed #647968;border-radius:13px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#121d17;color:var(--muted);text-align:center;padding:10px}
+#photo{max-width:100%;max-height:360px;object-fit:contain;display:none}.thumb{width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#111b15}
+nav{position:fixed;bottom:0;left:0;right:0;padding:8px 5px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:#17251f;border-top:1px solid var(--line);z-index:10}
+nav button{padding:10px 3px;font-size:11px;border-radius:10px}nav button.active{background:var(--accent);color:#17251f;border:0}
+.panel{display:none}.panel.active{display:block}.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.tools button{padding:10px 4px;font-size:11px}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.idea{background:#223329;border:1px solid var(--line);border-radius:12px;padding:8px}.idea svg{width:100%;height:105px;display:block;border-radius:8px;background:#d8dfce}.idea b{font-size:12px;display:block;margin:7px 0 3px}.idea span{font-size:10px;color:var(--muted)}
+@media(min-width:600px){.gallery{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<header><div class="brand">🦁 StockYuIStudio</div><div class="sub">Попередній перегляд інтерфейсу • iPhone / Safari</div></header>
+<main>
+<div class="notice">Це браузерний макет для перевірки інтерфейсу на iPhone. Він не запускає Android APK і не замінює нативні функції; усі зміни тут локальні та не впливають на APK.</div>
+<section class="card">
+<div class="row between"><h2>Активне фото проєкту</h2><span class="small" id="photoStatus">Фото не вибрано</span></div>
+<label class="filebtn primary" for="file">＋ Вибрати фото з iPhone</label><input id="file" type="file" accept="image/*" hidden>
+<div id="photoBox" style="margin-top:12px"><div id="empty">Твоє фото буде показуватися в усіх розділах.<br><span class="small">Вибери JPG, PNG або WebP</span></div><img id="photo" alt="Активне фото"></div>
+</section>
+<section id="analysis" class="panel active">
+<div class="card"><h2>Аналіз фото</h2><p class="small">Поточне фото доступне в усіх вкладках цього браузерного макета.</p><div class="row"><button onclick="setTab('gimp')">Редагувати фото</button><button onclick="setTab('stocks')">Підготувати для стоків</button></div></div>
+</section>
+<section id="gimp" class="panel">
+<div class="card"><h2>GIMP / Photoshop — мобільна панель</h2><div class="row between"><h3>Вбудовані інструменти (макет)</h3><span class="small">локальний preview</span></div>
+<div class="tools" id="tools"></div><p class="small" id="toolInfo">Обери інструмент, щоб побачити його призначення. Реальне редагування пікселів у цій вебверсії не виконується.</p></div>
+<div class="card"><h3>Міст до комп’ютера через Wi-Fi</h3><input placeholder="http://192.168.1.10:8000" aria-label="Адреса PC Bridge"><input placeholder="Токен доступу" aria-label="Токен"><button onclick="alert('У Safari preview з’єднання з PC Bridge не підключене. Перевірка доступна в Android-застосунку.')">Перевірити міст</button><p class="small">Налаштування тут демонстраційні, вони не змінюють Android-застосунок.</p></div>
+</section>
+<section id="stocks" class="panel">
+<div class="card"><h2>Стоки • активне фото</h2><img class="thumb" id="stockThumb" alt="Фото для стоків"><p class="small" id="stockEmpty">Вибери фото вище — воно з’явиться тут.</p></div>
+<div class="card"><h3>Метадані англійською</h3><label class="small">Точний опис видимого сюжету від автора</label><textarea id="subject" placeholder="Describe only what is actually visible in your photo..."></textarea><button class="primary" onclick="makeMeta()">Створити чернетку</button><label class="small">Title</label><input id="title"><label class="small">Description</label><textarea id="desc"></textarea><label class="small">Keywords</label><textarea id="keywords"></textarea><p class="small">Чернетка формується тільки з твого опису. Перед завантаженням перевір точність ключових слів.</p></div>
+</section>
+<section id="inspire" class="panel">
+<div class="card"><h2>Авторське натхнення</h2><img class="thumb" id="inspireThumb" alt="Активне фото автора"><p class="small" id="inspireEmpty">Активне фото з’явиться тут після вибору.</p></div>
+<div class="card"><h3>Візуальні напрямки</h3><div class="gallery">
+<div class="idea"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#d9e3d3"/><circle cx="115" cy="26" r="13" fill="#e6bd74"/><path d="M0 75L40 35 75 72 110 42 160 82V100H0" fill="#829b83"/></svg><b>Мінімалізм</b><span>Чистий фон, прості форми, copy space.</span></div>
+<div class="idea"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#d9d2c4"/><rect x="22" y="20" width="116" height="62" rx="8" fill="#f5efe1"/><circle cx="80" cy="50" r="19" fill="#b47c5a"/><path d="M65 68Q80 46 96 68" fill="#627d65"/></svg><b>Предметне фото</b><span>Один головний об’єкт і контроль світла.</span></div>
+<div class="idea"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#b7c9d4"/><path d="M0 70Q35 20 70 65T160 55V100H0" fill="#587e88"/><circle cx="122" cy="24" r="12" fill="#f2d18b"/></svg><b>Подорожі</b><span>Місце, атмосфера, природне освітлення.</span></div>
+<div class="idea"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#e6d7c8"/><rect x="18" y="16" width="124" height="68" rx="7" fill="#fff4e7"/><path d="M28 70L65 35 91 62 115 43 136 70" fill="#a5b39a"/></svg><b>Інтер’єр</b><span>Перспектива, фактура, баланс деталей.</span></div>
+</div></div>
+</section>
+</main>
+<nav><button class="active" data-tab="analysis" onclick="setTab('analysis')">Аналіз</button><button data-tab="gimp" onclick="setTab('gimp')">GIMP</button><button data-tab="stocks" onclick="setTab('stocks')">Стоки</button><button data-tab="inspire" onclick="setTab('inspire')">Натхнення</button></nav>
+<script>
+const names=['Переміщення','Прямокутне виділення','Еліптичне виділення','Вільне ласо','Полігональне ласо','Магнітне ласо','Швидке виділення','Чарівна паличка','Пензель маски','Уточнити край','Маска шару','Клонування','Відновлення','Штамп','Гумка','Кадрування','Поворот','Перспектива','Пензель','Градієнт','Текст','Піпетка','Різкість','Розмиття','Освітлення / затемнення'];
+document.getElementById('tools').innerHTML=names.map(n=>'<button onclick="tool(\''+n.replaceAll("'","\\'")+'\')">'+n+'</button>').join('');
+function tool(n){document.getElementById('toolInfo').textContent=n+': інструмент показаний для планування інтерфейсу. Реальна обробка доступна в Android або через PC Bridge.'}
+function setTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));window.scrollTo({top:0,behavior:'smooth'})}
+let photoUrl=null;
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(f);document.getElementById('photo').src=photoUrl;document.getElementById('photo').style.display='block';document.getElementById('empty').style.display='none';document.getElementById('photoStatus').textContent=f.name;['stockThumb','inspireThumb'].forEach(id=>{document.getElementById(id).src=photoUrl});document.getElementById('stockEmpty').style.display='none';document.getElementById('inspireEmpty').style.display='none';document.getElementById('title').value='';document.getElementById('desc').value='';document.getElementById('keywords').value='';});
+function makeMeta(){const s=document.getElementById('subject').value.trim();if(!s){alert('Спочатку опиши, що саме видно на фото.');return}document.getElementById('title').value=s.slice(0,180);document.getElementById('desc').value=s.replace(/[. ]+$/,'')+'.';document.getElementById('keywords').value=[...new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[])].slice(0,30).join(', ')}
+</script></body></html>

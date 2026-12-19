@@ -1,0 +1,32 @@
+name: Deploy iPhone Safari Preview
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - preview/iphone-safari-studio
+    paths:
+      - "preview/**"
+      - ".github/workflows/iphone-preview.yml"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-preview
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Upload preview site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

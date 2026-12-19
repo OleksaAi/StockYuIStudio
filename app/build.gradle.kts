@@ -39,6 +39,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/u2netp"))
@@ -48,7 +49,12 @@ android {
             manifestPlaceholders["allowCleartextTraffic"] = "true"
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             manifestPlaceholders["allowCleartextTraffic"] = "false"
         }
     }
@@ -80,6 +86,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.5")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("com.github.mwiede:jsch:0.2.19")
     implementation("commons-net:commons-net:3.11.1")

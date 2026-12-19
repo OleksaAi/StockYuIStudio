@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                                 state = studioState,
                                 onPickPhoto = { pickPhotoLauncher.launch("image/*") }
                             )
-                            "inspire" -> InspireScreen()
+                            "inspire" -> InspireScreen(state = studioState)
                             "export" -> ExportScreen(state = studioState)
                         }
                     }

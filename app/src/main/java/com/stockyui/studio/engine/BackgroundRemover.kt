@@ -22,15 +22,17 @@ class BackgroundRemover(private val context: Context) {
     private var session: OrtSession? = null
 
     @Synchronized
-    fun loadModel(assetName: String = "u2netp.onnx"): Boolean = try {
+    fun loadModel(assetName: String = "u2netp.onnx"): Boolean {
         if (session != null) return true
-        val modelBytes = context.assets.open(assetName).use { it.readBytes() }
-        val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }
-        session = env.createSession(modelBytes, opts)
-        true
-    } catch (_: Exception) {
-        session = null
-        false
+        return try {
+            val modelBytes = context.assets.open(assetName).use { it.readBytes() }
+            val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }
+            session = env.createSession(modelBytes, opts)
+            true
+        } catch (_: Exception) {
+            session = null
+            false
+        }
     }
 
     suspend fun removeBackgroundOnnx(original: Bitmap, cutoutWhiteBg: Boolean): Result<Bitmap> =

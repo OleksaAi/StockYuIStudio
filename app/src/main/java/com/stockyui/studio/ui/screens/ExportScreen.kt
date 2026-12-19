@@ -24,12 +24,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ExportScreen(state: StudioState) {
+fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     var asPngLossless by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var isAnalyzingMetadata by remember { mutableStateOf(false) }
+    var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         SftpUploader.defaultAgencies.forEach { agency ->
@@ -53,6 +55,41 @@ fun ExportScreen(state: StudioState) {
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Метадані (EN для фотостоків)", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "Завантаж фото для аналізу. Метадані створюються лише з розпізнаного вмісту цього зображення.",
+                    color = CreamText.copy(alpha = 0.78f), fontSize = 11.sp
+                )
+                OutlinedButton(onClick = onPickMetadataPhoto, modifier = Modifier.fillMaxWidth()) {
+                    Text("Завантажити фото для метаданих", color = SandAccent)
+                }
+                Button(
+                    enabled = state.originalFullBitmap != null && !isAnalyzingMetadata,
+                    onClick = {
+                        val bitmap = state.originalFullBitmap ?: return@Button
+                        scope.launch {
+                            isAnalyzingMetadata = true
+                            statusText = "Аналізую саме це фото на пристрої…"
+                            val result = PhotoMetadataAnalyzer.analyze(context, bitmap)
+                            result.onSuccess { metadata ->
+                                state.metaTitle = metadata.title
+                                state.metaDescription = metadata.description
+                                state.metaKeywords = metadata.keywords
+                                detectedLabels = metadata.detectedLabels
+                                statusText = "Знайдено ${metadata.detectedLabels.size} ознак. Перевір і відредагуй перед експортом."
+                            }.onFailure { error ->
+                                statusText = "Не вдалося створити метадані: ${error.message}"
+                            }
+                            isAnalyzingMetadata = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)
+                ) {
+                    Text(if (isAnalyzingMetadata) "Аналіз…" else "Проаналізувати фото й заповнити метадані")
+                }
+                if (detectedLabels.isNotEmpty()) {
+                    Text("Розпізнано на фото: ${detectedLabels.joinToString(", ")}", color = CreamText.copy(alpha = 0.72f), fontSize = 10.sp)
+                }
                 OutlinedTextField(
                     value = state.metaTitle,
                     onValueChange = { state.metaTitle = it },

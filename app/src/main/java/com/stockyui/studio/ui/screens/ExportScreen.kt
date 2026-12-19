@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.SftpUploader
 import com.stockyui.studio.engine.PhotoMetadataAnalyzer
+import com.stockyui.studio.engine.OnlineMetadataExpert
 import com.stockyui.studio.engine.StudioState
 import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.UltraExportEngine
@@ -33,8 +34,11 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
     var statusText by remember { mutableStateOf<String?>(null) }
     var isAnalyzingMetadata by remember { mutableStateOf(false) }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var metadataApiKey by remember { mutableStateOf("") }
+    var isOnlineAnalyzing by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.metadataPhotoName) { detectedLabels = emptyList() }
+    LaunchedEffect(Unit) { metadataApiKey = StockCredentialVault.read(context, "metadata_openai_api_key") }
 
     LaunchedEffect(Unit) {
         SftpUploader.defaultAgencies.forEach { agency ->
@@ -96,7 +100,15 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
                     Text(if (isAnalyzingMetadata) "Аналіз…" else "Проаналізувати фото й заповнити метадані")
                 }
                 if (detectedLabels.isNotEmpty()) {
-                    Text("Розпізнано на фото: ${detectedLabels.joinToString(", ")}", color = CreamText.copy(alpha = 0.72f), fontSize = 10.sp)
+                    Text("Офлайн-ознаки: ${detectedLabels.joinToString(", ")}", color = CreamText.copy(alpha = 0.72f), fontSize = 10.sp)
+                }
+                Divider(color = CreamText.copy(alpha = 0.16f))
+                Text("AI Metadata Expert · Online", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Необов’язковий режим: фото надсилається напряму до OpenAI API з твого пристрою. Ключ зберігається локально зашифрованим; розробник і сервер StockYuIStudio його не отримують. API-запити можуть бути платними.", color = CreamText.copy(alpha = 0.72f), fontSize = 10.sp)
+                OutlinedTextField(value = metadataApiKey, onValueChange = { metadataApiKey = it; StockCredentialVault.save(context, "metadata_openai_api_key", it.trim()) }, label = { Text("Особистий OpenAI API key", fontSize = 11.sp) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { metadataApiKey = ""; StockCredentialVault.clearValue(context, "metadata_openai_api_key"); statusText = "Особистий API-ключ видалено з цього пристрою." }, modifier = Modifier.weight(1f)) { Text("Видалити ключ", fontSize = 11.sp, color = SandAccent) }
+                    Button(enabled = state.metadataBitmap != null && metadataApiKey.isNotBlank() && !isOnlineAnalyzing, onClick = { val bitmap = state.metadataBitmap ?: return@Button; val key = metadataApiKey.trim(); scope.launch { isOnlineAnalyzing = true; statusText = "AI Expert аналізує зображення…"; val result = withContext(Dispatchers.IO) { OnlineMetadataExpert.analyze(bitmap, key) }; result.onSuccess { metadata -> state.metaTitle = metadata.title; state.metaDescription = metadata.description; state.metaKeywords = metadata.keywords; detectedLabels = metadata.detectedLabels; statusText = "AI Expert створив метадані. Перевір точність і відредагуй перед відправкою." }.onFailure { error -> statusText = "Online AI: ${error.message ?: "невідома помилка"}" }; isOnlineAnalyzing = false } }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)) { Text(if (isOnlineAnalyzing) "AI аналіз…" else "AI Expert", fontSize = 11.sp) }
                 }
                 OutlinedTextField(
                     value = state.metaTitle,

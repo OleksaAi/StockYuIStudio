@@ -28,8 +28,8 @@ fun ExportScreen(state: StudioState) {
     val context = LocalContext.current
 
     var asPngLossless by remember { mutableStateOf(false) }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val usernames = remember { mutableStateMapOf<String, String>() }
+    val passwords = remember { mutableStateMapOf<String, String>() }
     var statusText by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -148,21 +148,29 @@ fun ExportScreen(state: StudioState) {
                     }
                 }
 
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("Логін SFTP/FTP", fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    "Облікові дані вводяться окремо для кожного стоку. FTP передає логін і пароль без шифрування — використовуй лише довірену мережу.",
+                    color = CreamText.copy(alpha = 0.72f),
+                    fontSize = 11.sp
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Пароль SFTP/FTP", fontSize = 11.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }.forEach { agency ->
+                    Text(agency.name, color = SandAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = usernames[agency.name].orEmpty(),
+                        onValueChange = { usernames[agency.name] = it },
+                        label = { Text("Логін / ID", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = passwords[agency.name].orEmpty(),
+                        onValueChange = { passwords[agency.name] = it },
+                        label = { Text("Пароль", fontSize = 11.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Button(
                     enabled = state.originalFullBitmap != null && state.selectedAgencies.isNotEmpty() && !state.isBusy,
@@ -181,8 +189,11 @@ fun ExportScreen(state: StudioState) {
                             }
                             val results = mutableListOf<String>()
                             for (agency in SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }) {
-                                val dest = agency.copy(username = username.trim(), password = password)
-                                val res = SftpUploader.uploadSftp(file, dest)
+                                val dest = agency.copy(
+                                    username = usernames[agency.name].orEmpty().trim(),
+                                    password = passwords[agency.name].orEmpty()
+                                )
+                                val res = SftpUploader.uploadFile(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"
                             }
                             statusText = results.joinToString("\n")

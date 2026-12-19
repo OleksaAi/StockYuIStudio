@@ -20,17 +20,42 @@ object UltraExportEngine {
     ): Uri? {
         val mime = if (asPngLossless) "image/png" else "image/jpeg"
         val ext = if (asPngLossless) "png" else "jpg"
+        val safeBase = filenameBase
+            .substringBeforeLast('.', filenameBase)
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(80)
+            .ifBlank { "stock_photo" }
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "${filenameBase}_stock_ultra.$ext")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "${safeBase}_stock_ultra.$ext")
             put(MediaStore.Images.Media.MIME_TYPE, mime)
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/StockYuIStudio")
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
         }
-        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
-        context.contentResolver.openOutputStream(uri)?.use { out ->
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        return try {
             val format = if (asPngLossless) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
-            bitmap.compress(format, 100, out)
+            val written = context.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                check(bitmap.compress(format, 100, out)) { "Не вдалося закодувати зображення." }
+                out.flush()
+                true
+            } ?: false
+            check(written) { "Не вдалося відкрити файл для запису." }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val completed = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                check(context.contentResolver.update(uri, completed, null, null) == 1) {
+                    "Не вдалося завершити збереження фото."
+                }
+            }
+            uri
+        } catch (error: Exception) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            throw error
         }
-        return uri
     }
 
     /** Saves a CSV metadata sidecar into the user's Downloads collection. */
@@ -42,16 +67,42 @@ object UltraExportEngine {
         keywords: String
     ): Uri? {
         fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-        val csvText = "filename,title,description,keywords\n" +
-            listOf(filename, title, description, keywords).joinToString(",") { csv(it) } + "\n"
+        val csvText = "filename,title,description,keywords\\n" +
+            listOf(filename, title, description, keywords).joinToString(",") { csv(it) } + "\\n"
+        val safeName = filename.substringBeforeLast('.', filename)
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(80)
+            .ifBlank { "stock_photo" } + "_metadata.csv"
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, filename.substringBeforeLast('.') + "_metadata.csv")
+            put(MediaStore.Downloads.DISPLAY_NAME, safeName)
             put(MediaStore.Downloads.MIME_TYPE, "text/csv")
             put(MediaStore.Downloads.RELATIVE_PATH, "Download/StockYuIStudio")
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
         }
-        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-        context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(csvText) }
-        return uri
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        return try {
+            val written = context.contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use {
+                it.write(csvText)
+                it.flush()
+                true
+            } ?: false
+            check(written) { "Не вдалося записати CSV." }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val completed = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                check(context.contentResolver.update(uri, completed, null, null) == 1) {
+                    "Не вдалося завершити збереження CSV."
+                }
+            }
+            uri
+        } catch (error: Exception) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            throw error
+        }
     }
 
     /** Creates a temporary full-resolution image for the SFTP uploader. */

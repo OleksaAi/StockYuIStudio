@@ -49,18 +49,31 @@ object StockCredentialVault {
     }
 
     fun read(context: Context, name: String): String {
-        val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(name, null) ?: return ""
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val encoded = prefs.getString(name, null) ?: return ""
         return try {
             val payload = Base64.decode(encoded, Base64.NO_WRAP)
             require(payload.size > 12) { "Invalid encrypted setting." }
             val iv = payload.copyOfRange(0, 12)
             val encrypted = payload.copyOfRange(12, payload.size)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
-            cipher.updateAAD(name.toByteArray(Charsets.UTF_8))
-            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+
+            fun decrypt(bindName: Boolean): String {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+                if (bindName) cipher.updateAAD(name.toByteArray(Charsets.UTF_8))
+                return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+            }
+
+            try {
+                decrypt(bindName = true)
+            } catch (_: Exception) {
+                // Migrate entries created by earlier builds, which did not bind ciphertext to its setting name.
+                decrypt(bindName = false).also { legacyValue ->
+                    save(context, name, legacyValue)
+                }
+            }
         } catch (_: Exception) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).apply()
+            prefs.edit().remove(name).commit()
             ""
         }
     }

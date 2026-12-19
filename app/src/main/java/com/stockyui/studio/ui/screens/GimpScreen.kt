@@ -158,54 +158,31 @@ fun GimpScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        enabled = state.originalFullBitmap != null && !state.isBusy,
-                        onClick = {
-                            val src = state.renderFullResolution() ?: return@Button
-                            scope.launch {
-                                state.isBusy = true
-                                workingMsg = "Запуск локального ONNX ISNet..."
-                                val loaded = bgRemover.loadModel("isnet-general-use.onnx")
-                                if (!loaded) {
-                                    workingMsg = "Файл isnet-general-use.onnx не знайдено в assets/ — використай ПК Wi-Fi місток нижче."
-                                } else {
-                                    bgRemover.removeBackgroundOnnx(src, state.cutoutWhiteBg)
-                                        .onSuccess { res ->
-                                            state.replaceWithCutout(res, "Фон чисто видалено через ONNX!")
-                                            workingMsg = "Фон видалено через локальний ONNX AI"
-                                        }
-                                        .onFailure { workingMsg = it.message }
+                Text(
+                    "Локальна ONNX-модель ще не входить до застосунку. Для видалення фону зараз доступний ПК Wi-Fi міст.",
+                    color = CreamText,
+                    fontSize = 11.sp
+                )
+                Button(
+                    enabled = state.originalFullBitmap != null && !state.isBusy && state.pcBridgeToken.isNotBlank(),
+                    onClick = {
+                        val src = state.renderFullResolution() ?: return@Button
+                        scope.launch {
+                            state.isBusy = true
+                            workingMsg = "Надсилаю фото на ПК AI Bridge..."
+                            bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg, state.pcBridgeToken)
+                                .onSuccess { res ->
+                                    state.replaceWithCutout(res, "Фон видалено на ПК через BiRefNet!")
+                                    workingMsg = "Готово! Отримано вирізку з ПК BiRefNet"
                                 }
-                                state.isBusy = false
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)
-                    ) {
-                        Text("ONNX AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        enabled = state.originalFullBitmap != null && !state.isBusy && state.pcBridgeToken.isNotBlank(),
-                        onClick = {
-                            val src = state.renderFullResolution() ?: return@Button
-                            scope.launch {
-                                state.isBusy = true
-                                workingMsg = "Надсилаю фото на ПК AI Bridge..."
-                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg, state.pcBridgeToken)
-                                    .onSuccess { res ->
-                                        state.replaceWithCutout(res, "Фон видалено на ПК через BiRefNet!")
-                                        workingMsg = "Готово! Отримано вирізку з ПК BiRefNet"
-                                    }
-                                    .onFailure { workingMsg = "Немає зв’язку з ПК: ${it.message}" }
-                                state.isBusy = false
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = TileEspresso, contentColor = CreamText)
-                    ) {
-                        Text("ПК Wi-Fi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                                .onFailure { workingMsg = "Немає зв’язку з ПК: ${it.message}" }
+                            state.isBusy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TileEspresso, contentColor = CreamText)
+                ) {
+                    Text("ПК Wi-Fi · BiRefNet", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

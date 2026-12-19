@@ -17,8 +17,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The optional PC bridge currently uses HTTP on a trusted private LAN.
+            manifestPlaceholders["allowCleartextTraffic"] = "true"
+        }
         release {
             isMinifyEnabled = false
+            // Production builds must use HTTPS for remote bridge connections.
+            manifestPlaceholders["allowCleartextTraffic"] = "false"
         }
     }
     compileOptions {

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.SftpUploader
 import com.stockyui.studio.engine.StudioState
+import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.UltraExportEngine
 import com.stockyui.studio.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +29,15 @@ fun ExportScreen(state: StudioState) {
     val context = LocalContext.current
 
     var asPngLossless by remember { mutableStateOf(false) }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        SftpUploader.defaultAgencies.forEach { agency ->
+            state.stockHosts[agency.name] = StockCredentialVault.read(context, "host:${agency.name}").ifBlank { agency.host }
+            state.stockUsernames[agency.name] = StockCredentialVault.read(context, "user:${agency.name}")
+            state.stockPasswords[agency.name] = StockCredentialVault.read(context, "pass:${agency.name}")
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -148,21 +155,45 @@ fun ExportScreen(state: StudioState) {
                     }
                 }
 
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("Логін SFTP/FTP", fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    "Облікові дані вводяться окремо для кожного стоку. FTP передає логін і пароль без шифрування — використовуй лише довірену мережу.",
+                    color = CreamText.copy(alpha = 0.72f),
+                    fontSize = 11.sp
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Пароль SFTP/FTP", fontSize = 11.sp) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }.forEach { agency ->
+                    Text(agency.name, color = SandAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = state.stockHosts[agency.name] ?: agency.host,
+                        onValueChange = {
+                            state.stockHosts[agency.name] = it
+                            StockCredentialVault.save(context, "host:${agency.name}", it)
+                        },
+                        label = { Text("Сервер / Host", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = state.stockUsernames[agency.name].orEmpty(),
+                        onValueChange = {
+                            state.stockUsernames[agency.name] = it
+                            StockCredentialVault.save(context, "user:${agency.name}", it)
+                        },
+                        label = { Text("Логін / ID", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = state.stockPasswords[agency.name].orEmpty(),
+                        onValueChange = {
+                            state.stockPasswords[agency.name] = it
+                            StockCredentialVault.save(context, "pass:${agency.name}", it)
+                        },
+                        label = { Text("Пароль", fontSize = 11.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Button(
                     enabled = state.originalFullBitmap != null && state.selectedAgencies.isNotEmpty() && !state.isBusy,
@@ -181,8 +212,12 @@ fun ExportScreen(state: StudioState) {
                             }
                             val results = mutableListOf<String>()
                             for (agency in SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }) {
-                                val dest = agency.copy(username = username.trim(), password = password)
-                                val res = SftpUploader.uploadSftp(file, dest)
+                                val dest = agency.copy(
+                                    host = state.stockHosts[agency.name] ?: agency.host,
+                                    username = state.stockUsernames[agency.name].orEmpty().trim(),
+                                    password = state.stockPasswords[agency.name].orEmpty()
+                                )
+                                val res = SftpUploader.uploadFile(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"
                             }
                             statusText = results.joinToString("\n")

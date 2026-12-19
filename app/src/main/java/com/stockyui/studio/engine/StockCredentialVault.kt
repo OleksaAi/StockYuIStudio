@@ -1,0 +1,65 @@
+package com.stockyui.studio.engine
+
+import android.content.Context
+import android.util.Base64
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Small encrypted preference vault backed by an AES key held in Android Keystore. */
+object StockCredentialVault {
+    private const val PREFS = "stockyu_secure_settings"
+    private const val KEY_ALIAS = "stockyu_settings_aes_gcm"
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    fun save(context: Context, name: String, value: String) {
+        if (value.isBlank()) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).apply()
+            return
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val payload = cipher.iv + encrypted
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(name, Base64.encodeToString(payload, Base64.NO_WRAP))
+            .apply()
+    }
+
+    fun read(context: Context, name: String): String {
+        val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(name, null) ?: return ""
+        return try {
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            require(payload.size > 12) { "Invalid encrypted setting." }
+            val iv = payload.copyOfRange(0, 12)
+            val encrypted = payload.copyOfRange(12, payload.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).apply()
+            ""
+        }
+    }
+}

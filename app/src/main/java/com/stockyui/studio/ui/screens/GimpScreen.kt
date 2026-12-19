@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.BackgroundRemover
 import com.stockyui.studio.engine.ImageProcessor
 import com.stockyui.studio.engine.StudioState
+import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,10 @@ fun GimpScreen(
     val context = LocalContext.current
     val bgRemover = remember(context) { BackgroundRemover(context) }
     DisposableEffect(bgRemover) { onDispose { bgRemover.close() } }
+    LaunchedEffect(Unit) {
+        state.pcBridgeUrl = StockCredentialVault.read(context, "pc_bridge_url").ifBlank { state.pcBridgeUrl }
+        state.pcBridgeToken = StockCredentialVault.read(context, "pc_bridge_token")
+    }
 
     var eyedropperActive by remember { mutableStateOf(false) }
     var workingMsg by remember { mutableStateOf<String?>(null) }
@@ -135,8 +140,21 @@ fun GimpScreen(
                 }
                 OutlinedTextField(
                     value = state.pcBridgeUrl,
-                    onValueChange = { state.pcBridgeUrl = it },
+                    onValueChange = {
+                        state.pcBridgeUrl = it
+                        StockCredentialVault.save(context, "pc_bridge_url", it)
+                    },
                     label = { Text("ПК Wi-Fi місток (BiRefNet)", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = state.pcBridgeToken,
+                    onValueChange = {
+                        state.pcBridgeToken = it
+                        StockCredentialVault.save(context, "pc_bridge_token", it)
+                    },
+                    label = { Text("Ключ доступу до ПК", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -168,13 +186,13 @@ fun GimpScreen(
                         Text("ONNX AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
-                        enabled = state.originalFullBitmap != null && !state.isBusy,
+                        enabled = state.originalFullBitmap != null && !state.isBusy && state.pcBridgeToken.isNotBlank(),
                         onClick = {
                             val src = state.renderFullResolution() ?: return@Button
                             scope.launch {
                                 state.isBusy = true
-                                workingMsg = "Надсилаю фото на ПК BiRefNet..."
-                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg)
+                                workingMsg = "Надсилаю фото на ПК AI Bridge..."
+                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg, state.pcBridgeToken)
                                     .onSuccess { res ->
                                         state.replaceWithCutout(res, "Фон видалено на ПК через BiRefNet!")
                                         workingMsg = "Готово! Отримано вирізку з ПК BiRefNet"

@@ -28,9 +28,6 @@ fun ExportScreen(state: StudioState) {
     val context = LocalContext.current
 
     var asPngLossless by remember { mutableStateOf(false) }
-    val usernames = remember { mutableStateMapOf<String, String>() }
-    val passwords = remember { mutableStateMapOf<String, String>() }
-    val hosts = remember { mutableStateMapOf<String, String>() }
     var statusText by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -157,22 +154,22 @@ fun ExportScreen(state: StudioState) {
                 SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }.forEach { agency ->
                     Text(agency.name, color = SandAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     OutlinedTextField(
-                        value = hosts[agency.name] ?: agency.host,
-                        onValueChange = { hosts[agency.name] = it },
+                        value = state.stockHosts[agency.name] ?: agency.host,
+                        onValueChange = { state.stockHosts[agency.name] = it },
                         label = { Text("Сервер / Host", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = usernames[agency.name].orEmpty(),
-                        onValueChange = { usernames[agency.name] = it },
+                        value = state.stockUsernames[agency.name].orEmpty(),
+                        onValueChange = { state.stockUsernames[agency.name] = it },
                         label = { Text("Логін / ID", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = passwords[agency.name].orEmpty(),
-                        onValueChange = { passwords[agency.name] = it },
+                        value = state.stockPasswords[agency.name].orEmpty(),
+                        onValueChange = { state.stockPasswords[agency.name] = it },
                         label = { Text("Пароль", fontSize = 11.sp) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -198,9 +195,9 @@ fun ExportScreen(state: StudioState) {
                             val results = mutableListOf<String>()
                             for (agency in SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }) {
                                 val dest = agency.copy(
-                                    host = hosts[agency.name] ?: agency.host,
-                                    username = usernames[agency.name].orEmpty().trim(),
-                                    password = passwords[agency.name].orEmpty()
+                                    host = state.stockHosts[agency.name] ?: agency.host,
+                                    username = state.stockUsernames[agency.name].orEmpty().trim(),
+                                    password = state.stockPasswords[agency.name].orEmpty()
                                 )
                                 val res = SftpUploader.uploadFile(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"

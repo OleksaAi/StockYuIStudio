@@ -80,10 +80,10 @@ fun ExportScreen(state: StudioState) {
                 Button(
                     enabled = state.originalFullBitmap != null && state.metaSubject.isNotBlank(),
                     onClick = {
-                        val subject = state.metaSubject.trim().replace(Regex("\\\\s+"), " ")
+                        val subject = state.metaSubject.trim().replace(Regex("\\s+"), " ")
                         state.metaTitle = subject.take(180)
                         state.metaDescription = subject.trimEnd('.') + "."
-                        state.metaKeywords = subject.lowercase().split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+                        state.metaKeywords = subject.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
                             .filter { it.length > 2 }.distinct().take(30).joinToString(", ")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)

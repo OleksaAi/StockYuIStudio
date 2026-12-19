@@ -25,6 +25,7 @@ import com.stockyui.studio.ui.screens.ExportScreen
 import com.stockyui.studio.ui.screens.GimpScreen
 import com.stockyui.studio.ui.screens.HomeScreen
 import com.stockyui.studio.ui.screens.InspireScreen
+import com.stockyui.studio.ui.screens.LionChatScreen
 import com.stockyui.studio.ui.theme.*
 
 class MainActivity : ComponentActivity() {
@@ -54,6 +55,28 @@ class MainActivity : ComponentActivity() {
                             studioState.setNewPhoto(bmp, name)
                         }.onFailure {
                             studioState.statusMessage = "Не вдалося відкрити фото: ${it.message}"
+                        }
+                    }
+                }
+
+                val metadataPhotoLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.GetContent()
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        runCatching {
+                            val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                val src = ImageDecoder.createSource(context.contentResolver, uri)
+                                ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+                                    decoder.isMutableRequired = true
+                                }
+                            } else {
+                                @Suppress("DEPRECATION")
+                                MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                            }
+                            val name = uri.lastPathSegment ?: "metadata_photo"
+                            studioState.setMetadataPhoto(bmp, name)
+                        }.onFailure {
+                            studioState.statusMessage = "Не вдалося відкрити фото для метаданих: ${it.message}"
                         }
                     }
                 }
@@ -93,7 +116,11 @@ class MainActivity : ComponentActivity() {
                                 onPickPhoto = { pickPhotoLauncher.launch("image/*") }
                             )
                             "inspire" -> InspireScreen()
-                            "export" -> ExportScreen(state = studioState)
+                            "lion" -> LionChatScreen(state = studioState, onBack = { currentTab = "home" })
+                            "export" -> ExportScreen(
+                                state = studioState,
+                                onPickMetadataPhoto = { metadataPhotoLauncher.launch("image/*") }
+                            )
                         }
                     }
                 }

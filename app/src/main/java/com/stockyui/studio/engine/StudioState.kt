@@ -17,6 +17,17 @@ class StudioState {
     var basePreviewBitmap by mutableStateOf<Bitmap?>(null)
     var editedPreviewBitmap by mutableStateOf<Bitmap?>(null)
     var photoName by mutableStateOf("photo")
+    var metadataBitmap by mutableStateOf<Bitmap?>(null)
+    var metadataPhotoName by mutableStateOf("")
+
+    fun setMetadataPhoto(bitmap: Bitmap, name: String) {
+        metadataBitmap = bitmap
+        metadataPhotoName = name.substringBeforeLast(".").ifBlank { "metadata_photo" }
+        metaTitle = ""
+        metaDescription = ""
+        metaKeywords = ""
+        statusMessage = "Фото для метаданих завантажено: ${bitmap.width}×${bitmap.height} px"
+    }
 
     var params by mutableStateOf(EditParams())
     var report by mutableStateOf<InspectionReport?>(null)
@@ -42,6 +53,7 @@ class StudioState {
     val stockHosts = mutableStateMapOf<String, String>()
     val stockUsernames = mutableStateMapOf<String, String>()
     val stockPasswords = mutableStateMapOf<String, String>()
+    val stockHostKeys = mutableStateMapOf<String, String>()
 
     val chatLog = mutableStateListOf(
         "Вітаю в Stock YuI Studio! Завантаж фото — я оціню 8 параметрів модератора або виконаю команду: auto, light, sharp, wb, levels, white, denoise, undo."
@@ -58,11 +70,10 @@ class StudioState {
         redoStack.clear()
         syncHistoryFlags()
         report = QualityInspector.analyze(bitmap)
-        if (metaTitle.isBlank()) {
-            metaTitle = "Minimalist commercial studio photograph"
-            metaDescription = "Clean high-resolution stock photograph ready for commercial use."
-            metaKeywords = "minimal, studio, clean, commercial, photography, background, bright, modern, copy space, editorial"
-        }
+        // Never insert generic stock metadata. Metadata is generated only after analyzing this exact photo.
+        metaTitle = ""
+        metaDescription = ""
+        metaKeywords = ""
         statusMessage = "Фото завантажено: ${bitmap.width}×${bitmap.height} px"
     }
 

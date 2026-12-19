@@ -20,6 +20,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.stockyui.studio.engine.StockCredentialVault
+import com.stockyui.studio.engine.PhotoRetouchExpert
+import com.stockyui.studio.engine.BackgroundRemover
 import com.stockyui.studio.engine.StudioState
 import com.stockyui.studio.engine.UltraExportEngine
 import com.stockyui.studio.ui.theme.*
@@ -35,8 +39,13 @@ fun AnalyzeScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val bgRemover = remember(context) { BackgroundRemover(context) }
+    DisposableEffect(bgRemover) { onDispose { bgRemover.close() } }
     var showOriginal by remember { mutableStateOf(false) }
     var chatInput by remember { mutableStateOf("") }
+    var expertApiKey by remember { mutableStateOf("") }
+    var expertBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { expertApiKey = StockCredentialVault.read(context, "photo_retouch_openai_api_key") }
 
     val displayBmp = if (showOriginal) state.basePreviewBitmap else state.editedPreviewBitmap
     val report = state.report
@@ -184,35 +193,94 @@ fun AnalyzeScreen(
             }
         }
 
-        // Chat command bot
-        Card(
-            colors = CardDefaults.cardColors(containerColor = ForestCard),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Командний бот обробки", color = CreamText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                state.chatLog.takeLast(4).forEach { msg ->
-                    Text(msg, color = CreamText.copy(alpha = 0.9f), fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("AI-експерт з обробки фотостоків", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Опиши завдання українською. Експерт аналізує саме це фото, підбирає параметри редактора та застосовує їх. Результат можна скасувати.", color = CreamText.copy(alpha = 0.82f), fontSize = 11.sp)
+                OutlinedTextField(value = expertApiKey, onValueChange = {
+                    expertApiKey = it
+                    StockCredentialVault.save(context, "photo_retouch_openai_api_key", it.trim())
+                }, label = { Text("Особистий OpenAI API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        expertApiKey = ""
+                        StockCredentialVault.save(context, "photo_retouch_openai_api_key", "")
+                        state.chatLog.add("Система: API-ключ видалено з цього пристрою.")
+                    }) { Text("Видалити ключ", color = SandAccent) }
+                    Text("Фото надсилається напряму до OpenAI. Запити можуть бути платними.", color = CreamText.copy(alpha = 0.65f), fontSize = 10.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = chatInput,
-                        onValueChange = { chatInput = it },
-                        placeholder = { Text("auto, sharp, white, wb...", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            val txt = chatInput
-                            chatInput = ""
-                            scope.launch { state.runChatCommand(txt) }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = SandAccent, contentColor = Color(0xFF2B1E14))
-                    ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                Text("Швидкі команди", color = CreamText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                val quick = listOf(
+                    "✨ Покращити фото" to "Професійно покращи фото для фотостоків. Зроби природну корекцію світла, кольору, тону, різкості та шуму без артефактів.",
+                    "☀️ Виправити світло" to "Проаналізуй експозицію, світла й тіні. Виправ освітлення природно, збережи деталі.",
+                    "🎨 Баланс кольорів" to "Виправ баланс білого, температуру й насиченість. Збережи природні кольори.",
+                    "🔍 Різкість і шум" to "Оціни різкість і шум. Підбери помірні налаштування без ореолів та втрати деталей.",
+                    "🛍️ Підготовка до стоку" to "Підготуй фото до комерційного фотостоку: чиста професійна корекція без надмірної обробки. Не змінюй зміст сцени.",
+                    "✂️ Видалити фон" to "ВИДАЛИТИ_ФОН_ЛОКАЛЬНО"
+                )
+                quick.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { item ->
+                            OutlinedButton(enabled = !expertBusy && state.originalFullBitmap != null, onClick = {
+                                scope.launch {
+                                    if (item.second == "ВИДАЛИТИ_ФОН_ЛОКАЛЬНО") {
+                                        val source = state.renderFullResolution() ?: return@launch
+                                        expertBusy = true
+                                        state.isBusy = true
+                                        state.chatLog.add("Ти: Видалити фон")
+                                        state.chatLog.add("AI-експерт: видаляю фон локально на телефоні…")
+                                        val cutout = withContext(Dispatchers.IO) { bgRemover.removeBackgroundOnnx(source, state.cutoutWhiteBg) }
+                                        cutout.onSuccess {
+                                            state.replaceWithCutout(it, "Фон видалено локально за допомогою U2NetP.")
+                                            state.chatLog.add("AI-експерт: фон видалено. Фото не надсилалося в хмару.")
+                                        }.onFailure {
+                                            state.chatLog.add("AI-експерт: не вдалося видалити фон: " + (it.message ?: "помилка обробки"))
+                                        }
+                                        state.isBusy = false
+                                        expertBusy = false
+                                    } else {
+                                        val bitmap = state.originalFullBitmap ?: return@launch
+                                        expertBusy = true
+                                        state.chatLog.add("Ти: " + item.second)
+                                        val result = withContext(Dispatchers.IO) { PhotoRetouchExpert.suggest(bitmap, item.second, state.params, expertApiKey) }
+                                        result.onSuccess { advice ->
+                                            state.updateParams(advice.params, true)
+                                            state.chatLog.add("AI-експерт: " + advice.explanation)
+                                        }.onFailure { state.chatLog.add("AI-експерт: " + (it.message ?: "Помилка аналізу")) }
+                                        expertBusy = false
+                                    }
+                                }
+                            }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
+                                Text(item.first, color = SandAccent, fontSize = 10.sp)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
+                }
+                Divider(color = ForestCardSoft)
+                Text("Діалог", color = CreamText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                state.chatLog.takeLast(8).forEach { Text(it, color = CreamText.copy(alpha = 0.9f), fontSize = 11.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = chatInput, onValueChange = { chatInput = it }, placeholder = { Text("Що змінити на фото?", fontSize = 11.sp) }, enabled = !expertBusy, modifier = Modifier.weight(1f))
+                    Button(enabled = chatInput.isNotBlank() && !expertBusy && state.originalFullBitmap != null, onClick = {
+                        val prompt = chatInput.trim()
+                        chatInput = ""
+                        scope.launch {
+                            val bitmap = state.originalFullBitmap ?: return@launch
+                            expertBusy = true
+                            state.chatLog.add("Ти: " + prompt)
+                            val result = withContext(Dispatchers.IO) { PhotoRetouchExpert.suggest(bitmap, prompt, state.params, expertApiKey) }
+                            result.onSuccess { advice ->
+                                state.updateParams(advice.params, true)
+                                state.chatLog.add("AI-експерт: " + advice.explanation)
+                            }.onFailure { state.chatLog.add("AI-експерт: " + (it.message ?: "Помилка аналізу")) }
+                            expertBusy = false
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = SandAccent, contentColor = Color(0xFF2B1E14))) { Text(if (expertBusy) "…" else "Надіслати", fontSize = 11.sp) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { scope.launch { state.undo() } }, enabled = state.canUndo && !expertBusy, modifier = Modifier.weight(1f)) { Text("Скасувати", color = SandAccent) }
+                    OutlinedButton(onClick = { scope.launch { state.redo() } }, enabled = state.canRedo && !expertBusy, modifier = Modifier.weight(1f)) { Text("Повторити", color = SandAccent) }
                 }
             }
         }

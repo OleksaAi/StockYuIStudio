@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.SftpUploader
+import com.stockyui.studio.engine.PhotoMetadataAnalyzer
 import com.stockyui.studio.engine.StudioState
 import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.UltraExportEngine
@@ -24,18 +25,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ExportScreen(state: StudioState) {
+fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     var asPngLossless by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var isAnalyzingMetadata by remember { mutableStateOf(false) }
+    var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    LaunchedEffect(state.metadataPhotoName) { detectedLabels = emptyList() }
 
     LaunchedEffect(Unit) {
         SftpUploader.defaultAgencies.forEach { agency ->
             state.stockHosts[agency.name] = StockCredentialVault.read(context, "host:${agency.name}").ifBlank { agency.host }
             state.stockUsernames[agency.name] = StockCredentialVault.read(context, "user:${agency.name}")
             state.stockPasswords[agency.name] = StockCredentialVault.read(context, "pass:${agency.name}")
+            state.stockHostKeys[agency.name] = StockCredentialVault.read(context, "known_hosts:${agency.name}")
         }
     }
 
@@ -48,11 +54,50 @@ fun ExportScreen(state: StudioState) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Стоки / SFTP Експорт", color = CreamText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Облікові дані та SSH host key зберігаються локально на цьому пристрої в зашифрованому сховищі Android Keystore. Вони не є спільними між користувачами застосунку.",
+            color = CreamText.copy(alpha = 0.78f), fontSize = 11.sp
+        )
 
         // Metadata Card
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Метадані (EN для фотостоків)", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "Окреме фото для метаданих. Воно не замінює фото в редакторі.",
+                    color = CreamText.copy(alpha = 0.78f), fontSize = 11.sp
+                )
+                OutlinedButton(onClick = onPickMetadataPhoto, modifier = Modifier.fillMaxWidth()) {
+                    Text("Завантажити фото для метаданих", color = SandAccent)
+                }
+                Button(
+                    enabled = state.metadataBitmap != null && !isAnalyzingMetadata,
+                    onClick = {
+                        val bitmap = state.metadataBitmap ?: return@Button
+                        scope.launch {
+                            isAnalyzingMetadata = true
+                            statusText = "Аналізую саме це фото на пристрої…"
+                            val result = PhotoMetadataAnalyzer.analyze(context, bitmap)
+                            result.onSuccess { metadata ->
+                                state.metaTitle = metadata.title
+                                state.metaDescription = metadata.description
+                                state.metaKeywords = metadata.keywords
+                                detectedLabels = metadata.detectedLabels
+                                statusText = "Знайдено ${metadata.detectedLabels.size} ознак. Перевір і відредагуй перед експортом."
+                            }.onFailure { error ->
+                                statusText = "Не вдалося створити метадані: ${error.message}"
+                            }
+                            isAnalyzingMetadata = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)
+                ) {
+                    Text(if (isAnalyzingMetadata) "Аналіз…" else "Проаналізувати фото й заповнити метадані")
+                }
+                if (detectedLabels.isNotEmpty()) {
+                    Text("Розпізнано на фото: ${detectedLabels.joinToString(", ")}", color = CreamText.copy(alpha = 0.72f), fontSize = 10.sp)
+                }
                 OutlinedTextField(
                     value = state.metaTitle,
                     onValueChange = { state.metaTitle = it },
@@ -156,7 +201,7 @@ fun ExportScreen(state: StudioState) {
                 }
 
                 Text(
-                    "Облікові дані вводяться окремо для кожного стоку. FTP передає логін і пароль без шифрування — використовуй лише довірену мережу.",
+                    "FTP для цих профілів заблоковано: він не шифрує логін, пароль і фото. Для SFTP обов’язково встав перевірений рядок known_hosts від офіційної підтримки стоку; невідомі ключі автоматично не приймаються. FTPS перевіряє TLS-сертифікат і ім’я сервера.",
                     color = CreamText.copy(alpha = 0.72f),
                     fontSize = 11.sp
                 )
@@ -182,6 +227,18 @@ fun ExportScreen(state: StudioState) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (agency.protocol == "SFTP") {
+                        OutlinedTextField(
+                            value = state.stockHostKeys[agency.name].orEmpty(),
+                            onValueChange = {
+                                state.stockHostKeys[agency.name] = it
+                                StockCredentialVault.save(context, "known_hosts:${agency.name}", it)
+                            },
+                            label = { Text("Перевірений SSH known_hosts рядок", fontSize = 11.sp) },
+                            supportingText = { Text("Встав повний рядок з офіційного джерела; не використовуй ключі з неперевірених сайтів.") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedTextField(
                         value = state.stockPasswords[agency.name].orEmpty(),
                         onValueChange = {
@@ -193,6 +250,19 @@ fun ExportScreen(state: StudioState) {
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedButton(
+                        onClick = {
+                            StockCredentialVault.clearAgency(context, agency.name)
+                            state.stockHosts[agency.name] = agency.host
+                            state.stockUsernames[agency.name] = ""
+                            state.stockPasswords[agency.name] = ""
+                            state.stockHostKeys[agency.name] = ""
+                            statusText = "Локальні дані підключення ${agency.name} видалено з цього пристрою."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Видалити збережені дані цього стоку", color = SandAccent, fontSize = 11.sp)
+                    }
                 }
 
                 Button(
@@ -215,7 +285,8 @@ fun ExportScreen(state: StudioState) {
                                 val dest = agency.copy(
                                     host = state.stockHosts[agency.name] ?: agency.host,
                                     username = state.stockUsernames[agency.name].orEmpty().trim(),
-                                    password = state.stockPasswords[agency.name].orEmpty()
+                                    password = state.stockPasswords[agency.name].orEmpty(),
+                                    knownHostsEntry = state.stockHostKeys[agency.name].orEmpty()
                                 )
                                 val res = SftpUploader.uploadFile(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"

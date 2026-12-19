@@ -67,8 +67,8 @@ object UltraExportEngine {
         keywords: String
     ): Uri? {
         fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-        val csvText = "filename,title,description,keywords\\n" +
-            listOf(filename, title, description, keywords).joinToString(",") { csv(it) } + "\\n"
+        val csvText = "filename,title,description,keywords\n" +
+            listOf(filename, title, description, keywords).joinToString(",") { csv(it) } + "\n"
         val safeName = filename.substringBeforeLast('.', filename)
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .take(80)

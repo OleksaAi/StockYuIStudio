@@ -191,7 +191,12 @@ fun AnalyzeScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Командний бот обробки", color = CreamText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Лев — офлайн AI-експерт", color = CreamText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "Базовий аналіз працює без API-ключа, реєстрації та інтернету. Фото обробляється локально на пристрої.",
+                    color = TileSage,
+                    fontSize = 11.sp
+                )
                 state.chatLog.takeLast(4).forEach { msg ->
                     Text(msg, color = CreamText.copy(alpha = 0.9f), fontSize = 12.sp)
                 }
@@ -199,7 +204,7 @@ fun AnalyzeScreen(
                     OutlinedTextField(
                         value = chatInput,
                         onValueChange = { chatInput = it },
-                        placeholder = { Text("auto, sharp, white, wb...", fontSize = 12.sp) },
+                        placeholder = { Text("Опиши, що покращити на фото…", fontSize = 12.sp) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

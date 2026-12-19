@@ -3,6 +3,7 @@ package com.stockyui.studio.engine
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,9 @@ class StudioState {
     var metaDescription by mutableStateOf("")
     var metaKeywords by mutableStateOf("")
     var selectedAgencies = mutableStateListOf("Adobe Stock", "Shutterstock", "Depositphotos", "Dreamstime", "123RF")
+    val stockHosts = mutableStateMapOf<String, String>()
+    val stockUsernames = mutableStateMapOf<String, String>()
+    val stockPasswords = mutableStateMapOf<String, String>()
 
     val chatLog = mutableStateListOf(
         "Вітаю в Stock YuI Studio! Завантаж фото — я оціню 8 параметрів модератора або виконаю команду: auto, light, sharp, wb, levels, white, denoise, undo."

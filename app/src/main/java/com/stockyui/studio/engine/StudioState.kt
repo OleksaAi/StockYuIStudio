@@ -39,7 +39,7 @@ class StudioState {
     var selectedAgencies = mutableStateListOf("Adobe Stock", "Shutterstock")
 
     val chatLog = mutableStateListOf(
-        "Вітаю в Stock YuI Studio! Завантаж фото — я оціню 8 параметрів модератора або виконаю команду: auto, light, sharp, wb, levels, white, denoise, undo."
+        "Вітаю! Я Лев — локальний фотоексперт Stock YuI Studio. Завантаж фото й опиши завдання українською. Базова робота без API-ключа та інтернету. Команди: auto, light, sharp, wb, levels, white, denoise, undo."
     )
 
     fun setNewPhoto(bitmap: Bitmap, name: String) {

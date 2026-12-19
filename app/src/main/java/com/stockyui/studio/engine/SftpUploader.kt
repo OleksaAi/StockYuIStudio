@@ -8,7 +8,7 @@ import java.io.File
 
 data class StockDestination(
     val name: String,
-    val protocol: String, // "SFTP" | "FTPS" | "FTP"
+    val protocol: String,
     val host: String,
     val port: Int,
     val username: String,
@@ -16,33 +16,45 @@ data class StockDestination(
 )
 
 /**
- * Free multi-stock SFTP batch uploader scaffold (Adobe Stock, Shutterstock, etc.).
- * Store real credentials securely via Android Keystore / EncryptedSharedPreferences.
+ * SFTP uploader. Only endpoints that are actually supported by the JSch SFTP
+ * implementation are listed here; FTP/FTPS endpoints must not be sent over SFTP.
  */
 object SftpUploader {
     val defaultAgencies = listOf(
-        "Adobe Stock" to "sftp.contributor.adobestock.com:22",
-        "Shutterstock" to "ftps.shutterstock.com:21",
-        "Depositphotos" to "ftp.depositphotos.com:21",
-        "Dreamstime" to "upload.dreamstime.com:21",
-        "123RF" to "ftp.123rf.com:21"
+        StockDestination(
+            name = "Adobe Stock",
+            protocol = "SFTP",
+            host = "sftp.contributor.adobestock.com",
+            port = 22,
+            username = "",
+            password = ""
+        )
     )
 
     suspend fun uploadSftp(file: File, dest: StockDestination): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
+                require(dest.protocol.equals("SFTP", ignoreCase = true)) {
+                    "Підтримується лише SFTP; FTP/FTPS не можна передавати через цей клієнт."
+                }
+                require(dest.username.isNotBlank()) { "Вкажи логін SFTP." }
+                require(dest.password.isNotBlank()) { "Вкажи пароль SFTP." }
                 val jsch = JSch()
                 val session = jsch.getSession(dest.username, dest.host, dest.port)
                 session.setPassword(dest.password)
                 session.setConfig("StrictHostKeyChecking", "no")
                 session.connect(15_000)
-                val channel = session.openChannel("sftp") as ChannelSftp
-                channel.connect(15_000)
-                file.inputStream().use { fis ->
-                    channel.put(fis, file.name)
+                try {
+                    val channel = session.openChannel("sftp") as ChannelSftp
+                    channel.connect(15_000)
+                    try {
+                        file.inputStream().use { fis -> channel.put(fis, file.name) }
+                    } finally {
+                        channel.disconnect()
+                    }
+                } finally {
+                    session.disconnect()
                 }
-                channel.disconnect()
-                session.disconnect()
             }
         }
 }

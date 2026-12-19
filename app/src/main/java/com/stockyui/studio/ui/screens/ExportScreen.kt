@@ -182,7 +182,7 @@ fun ExportScreen(state: StudioState) {
                             val results = mutableListOf<String>()
                             for (agency in SftpUploader.defaultAgencies.filter { state.selectedAgencies.contains(it.name) }) {
                                 val dest = agency.copy(username = username.trim(), password = password)
-                                val res = SftpUploader.upload(file, dest)
+                                val res = SftpUploader.uploadSftp(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"
                             }
                             statusText = results.joinToString("\n")

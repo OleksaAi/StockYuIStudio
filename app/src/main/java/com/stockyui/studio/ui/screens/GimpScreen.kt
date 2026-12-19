@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.BackgroundRemover
 import com.stockyui.studio.engine.ImageProcessor
 import com.stockyui.studio.engine.StudioState
+import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,10 @@ fun GimpScreen(
     val context = LocalContext.current
     val bgRemover = remember(context) { BackgroundRemover(context) }
     DisposableEffect(bgRemover) { onDispose { bgRemover.close() } }
+    LaunchedEffect(Unit) {
+        state.pcBridgeUrl = StockCredentialVault.read(context, "pc_bridge_url").ifBlank { state.pcBridgeUrl }
+        state.pcBridgeToken = StockCredentialVault.read(context, "pc_bridge_token")
+    }
 
     var eyedropperActive by remember { mutableStateOf(false) }
     var workingMsg by remember { mutableStateOf<String?>(null) }
@@ -135,14 +140,20 @@ fun GimpScreen(
                 }
                 OutlinedTextField(
                     value = state.pcBridgeUrl,
-                    onValueChange = { state.pcBridgeUrl = it },
+                    onValueChange = {
+                        state.pcBridgeUrl = it
+                        StockCredentialVault.save(context, "pc_bridge_url", it)
+                    },
                     label = { Text("ПК Wi-Fi місток (BiRefNet)", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = state.pcBridgeToken,
-                    onValueChange = { state.pcBridgeToken = it },
+                    onValueChange = {
+                        state.pcBridgeToken = it
+                        StockCredentialVault.save(context, "pc_bridge_token", it)
+                    },
                     label = { Text("Ключ доступу до ПК", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

@@ -17,6 +17,17 @@ class StudioState {
     var basePreviewBitmap by mutableStateOf<Bitmap?>(null)
     var editedPreviewBitmap by mutableStateOf<Bitmap?>(null)
     var photoName by mutableStateOf("photo")
+    var metadataBitmap by mutableStateOf<Bitmap?>(null)
+    var metadataPhotoName by mutableStateOf("")
+
+    fun setMetadataPhoto(bitmap: Bitmap, name: String) {
+        metadataBitmap = bitmap
+        metadataPhotoName = name.substringBeforeLast(".").ifBlank { "metadata_photo" }
+        metaTitle = ""
+        metaDescription = ""
+        metaKeywords = ""
+        statusMessage = "Фото для метаданих завантажено: ${bitmap.width}×${bitmap.height} px"
+    }
 
     var params by mutableStateOf(EditParams())
     var report by mutableStateOf<InspectionReport?>(null)

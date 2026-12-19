@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.SftpUploader
+import com.stockyui.studio.engine.PhotoMetadataAnalyzer
 import com.stockyui.studio.engine.StudioState
 import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.UltraExportEngine
@@ -33,7 +34,7 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
     var isAnalyzingMetadata by remember { mutableStateOf(false) }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    LaunchedEffect(state.photoName) { detectedLabels = emptyList() }
+    LaunchedEffect(state.metadataPhotoName) { detectedLabels = emptyList() }
 
     LaunchedEffect(Unit) {
         SftpUploader.defaultAgencies.forEach { agency ->
@@ -58,16 +59,16 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Метадані (EN для фотостоків)", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Завантаж фото для аналізу. Метадані створюються лише з розпізнаного вмісту цього зображення.",
+                    "Окреме фото для метаданих. Воно не замінює фото в редакторі.",
                     color = CreamText.copy(alpha = 0.78f), fontSize = 11.sp
                 )
                 OutlinedButton(onClick = onPickMetadataPhoto, modifier = Modifier.fillMaxWidth()) {
                     Text("Завантажити фото для метаданих", color = SandAccent)
                 }
                 Button(
-                    enabled = state.originalFullBitmap != null && !isAnalyzingMetadata,
+                    enabled = state.metadataBitmap != null && !isAnalyzingMetadata,
                     onClick = {
-                        val bitmap = state.originalFullBitmap ?: return@Button
+                        val bitmap = state.metadataBitmap ?: return@Button
                         scope.launch {
                             isAnalyzingMetadata = true
                             statusText = "Аналізую саме це фото на пристрої…"

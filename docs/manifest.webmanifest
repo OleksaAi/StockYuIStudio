@@ -1,0 +1,19 @@
+{
+  "name": "Stock YuI Studio",
+  "short_name": "Stock YuI",
+  "description": "Mobile-first photo workflow for stock creators",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10251f",
+  "theme_color": "#15362d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -37,7 +37,7 @@ class StudioState {
     var metaTitle by mutableStateOf("")
     var metaDescription by mutableStateOf("")
     var metaKeywords by mutableStateOf("")
-    var selectedAgencies = mutableStateListOf("Adobe Stock", "Shutterstock")
+    var selectedAgencies = mutableStateListOf("Adobe Stock", "Shutterstock", "Depositphotos", "Dreamstime", "123RF")
 
     val chatLog = mutableStateListOf(
         "Вітаю в Stock YuI Studio! Завантаж фото — я оціню 8 параметрів модератора або виконаю команду: auto, light, sharp, wb, levels, white, denoise, undo."

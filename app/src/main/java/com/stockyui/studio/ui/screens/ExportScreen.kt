@@ -1,5 +1,6 @@
 package com.stockyui.studio.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,10 +53,41 @@ fun ExportScreen(state: StudioState) {
     ) {
         Text("Стоки / SFTP Експорт", color = CreamText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Активне фото для фотостоків", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                val activePhoto = state.editedPreviewBitmap
+                if (activePhoto != null) {
+                    Image(bitmap = activePhoto.asImageBitmap(), contentDescription = "Активне фото для фотостоків", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)))
+                    Text("${state.photoName} • ${state.originalFullBitmap?.width ?: 0}×${state.originalFullBitmap?.height ?: 0} px", color = CreamText, fontSize = 11.sp)
+                } else {
+                    Text("Спочатку завантаж фото у вкладці Аналіз.", color = CreamText, fontSize = 12.sp)
+                }
+            }
+        }
+
         // Metadata Card
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Метадані (EN для фотостоків)", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = state.metaSubject,
+                    onValueChange = { state.metaSubject = it },
+                    label = { Text("Що саме зображено на фото? (опис автора)", fontSize = 11.sp) },
+                    supportingText = { Text("Вкажи лише видимі об’єкти та деталі. Не додавай припущень.", fontSize = 10.sp) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    enabled = state.originalFullBitmap != null && state.metaSubject.isNotBlank(),
+                    onClick = {
+                        val subject = state.metaSubject.trim().replace(Regex("\\s+"), " ")
+                        state.metaTitle = subject.take(180)
+                        state.metaDescription = subject.trimEnd('.') + "."
+                        state.metaKeywords = subject.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+                            .filter { it.length > 2 }.distinct().take(30).joinToString(", ")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TileSage, contentColor = CreamText)
+                ) { Text("Створити чернетку з мого опису", fontSize = 12.sp) }
                 OutlinedTextField(
                     value = state.metaTitle,
                     onValueChange = { state.metaTitle = it },

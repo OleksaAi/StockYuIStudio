@@ -35,6 +35,7 @@ class StudioState {
     var cutoutWhiteBg by mutableStateOf(true)
 
     // Stock metadata & SFTP state
+    var metaSubject by mutableStateOf("")
     var metaTitle by mutableStateOf("")
     var metaDescription by mutableStateOf("")
     var metaKeywords by mutableStateOf("")
@@ -58,11 +59,11 @@ class StudioState {
         redoStack.clear()
         syncHistoryFlags()
         report = QualityInspector.analyze(bitmap)
-        if (metaTitle.isBlank()) {
-            metaTitle = "Minimalist commercial studio photograph"
-            metaDescription = "Clean high-resolution stock photograph ready for commercial use."
-            metaKeywords = "minimal, studio, clean, commercial, photography, background, bright, modern, copy space, editorial"
-        }
+        // Never invent generic metadata for a newly selected image.
+        metaSubject = ""
+        metaTitle = ""
+        metaDescription = ""
+        metaKeywords = ""
         statusMessage = "Фото завантажено: ${bitmap.width}×${bitmap.height} px"
     }
 

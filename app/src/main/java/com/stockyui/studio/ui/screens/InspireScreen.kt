@@ -1,5 +1,6 @@
 package com.stockyui.studio.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.stockyui.studio.engine.StudioState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,7 +27,7 @@ import com.stockyui.studio.ui.theme.*
 import kotlin.random.Random
 
 @Composable
-fun InspireScreen() {
+fun InspireScreen(state: StudioState) {
     val ideas = remember {
         listOf(
             "Ізольована біла керамічна пляшечка на #FFFFFF з м’якою контактною тінню",
@@ -68,6 +72,19 @@ fun InspireScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Авторське натхнення", color = CreamText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+        Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Поточне робоче фото", color = SandAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                val activePhoto = state.editedPreviewBitmap
+                if (activePhoto != null) {
+                    Image(bitmap = activePhoto.asImageBitmap(), contentDescription = "Активне фото проєкту", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)))
+                    Text("${state.photoName} • ${state.originalFullBitmap?.width ?: 0}×${state.originalFullBitmap?.height ?: 0} px", color = CreamText, fontSize = 11.sp)
+                } else {
+                    Text("Завантаж фото у вкладці Аналіз — воно автоматично з’явиться тут.", color = CreamText, fontSize = 12.sp)
+                }
+            }
+        }
 
         // Idea Generator
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {

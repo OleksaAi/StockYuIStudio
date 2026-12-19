@@ -74,7 +74,7 @@ object SftpUploader {
         val client = FTPSClient("TLS", false)
         client.connectTimeout = 20_000
         client.defaultTimeout = 20_000
-        client.dataTimeout = 60_000
+        client.setDataTimeout(60_000)
         client.connect(dest.host, dest.port)
         try {
             check(client.login(dest.username, dest.password)) { "FTPS login failed: ${client.replyString}" }
@@ -95,7 +95,7 @@ object SftpUploader {
         val client = FTPClient()
         client.connectTimeout = 20_000
         client.defaultTimeout = 20_000
-        client.dataTimeout = 60_000
+        client.setDataTimeout(60_000)
         client.connect(dest.host, dest.port)
         try {
             check(client.login(dest.username, dest.password)) { "FTP login failed: ${client.replyString}" }

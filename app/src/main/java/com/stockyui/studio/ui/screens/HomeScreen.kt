@@ -89,6 +89,17 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
             }
         }
 
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF24183B))) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.ic_lion_logo), "Лев — AI-помічник", Modifier.size(76.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("AI-ПОМІЧНИК ЛЕВ 🦁", color = Color(0xFFE7C9FF), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Твій експерт з обробки фото. Аналізує та підбирає налаштування редактора.", color = CreamText, fontSize = 11.sp)
+                    Button(onClick = { onNavigate("lion") }, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB56BFA)), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) { Text("Відкрити чат з Левом", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+
         // 4-Column Emerald Feature Ribbon
         Row(
             modifier = Modifier

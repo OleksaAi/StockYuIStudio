@@ -25,6 +25,7 @@ import com.stockyui.studio.ui.screens.ExportScreen
 import com.stockyui.studio.ui.screens.GimpScreen
 import com.stockyui.studio.ui.screens.HomeScreen
 import com.stockyui.studio.ui.screens.InspireScreen
+import com.stockyui.studio.ui.screens.LionChatScreen
 import com.stockyui.studio.ui.theme.*
 
 class MainActivity : ComponentActivity() {
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
                                 onPickPhoto = { pickPhotoLauncher.launch("image/*") }
                             )
                             "inspire" -> InspireScreen()
+                            "lion" -> LionChatScreen(state = studioState, onBack = { currentTab = "home" })
                             "export" -> ExportScreen(
                                 state = studioState,
                                 onPickMetadataPhoto = { metadataPhotoLauncher.launch("image/*") }

@@ -54,6 +54,10 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Стоки / SFTP Експорт", color = CreamText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Облікові дані та SSH host key зберігаються локально на цьому пристрої в зашифрованому сховищі Android Keystore. Вони не є спільними між користувачами застосунку.",
+            color = CreamText.copy(alpha = 0.78f), fontSize = 11.sp
+        )
 
         // Metadata Card
         Card(colors = CardDefaults.cardColors(containerColor = ForestCard), shape = RoundedCornerShape(18.dp)) {
@@ -246,6 +250,19 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedButton(
+                        onClick = {
+                            StockCredentialVault.clearAgency(context, agency.name)
+                            state.stockHosts[agency.name] = agency.host
+                            state.stockUsernames[agency.name] = ""
+                            state.stockPasswords[agency.name] = ""
+                            state.stockHostKeys[agency.name] = ""
+                            statusText = "Локальні дані підключення ${agency.name} видалено з цього пристрою."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Видалити збережені дані цього стоку", color = SandAccent, fontSize = 11.sp)
+                    }
                 }
 
                 Button(

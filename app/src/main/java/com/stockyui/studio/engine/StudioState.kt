@@ -30,6 +30,7 @@ class StudioState {
 
     // PC Wi-Fi Python BiRefNet bridge URL (local network)
     var pcBridgeUrl by mutableStateOf("http://192.168.1.100:8765")
+    var pcBridgeToken by mutableStateOf("")
     var cutoutWhiteBg by mutableStateOf(true)
 
     // Stock metadata & SFTP state

@@ -33,6 +33,8 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
     var isAnalyzingMetadata by remember { mutableStateOf(false) }
     var detectedLabels by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    LaunchedEffect(state.photoName) { detectedLabels = emptyList() }
+
     LaunchedEffect(Unit) {
         SftpUploader.defaultAgencies.forEach { agency ->
             state.stockHosts[agency.name] = StockCredentialVault.read(context, "host:${agency.name}").ifBlank { agency.host }

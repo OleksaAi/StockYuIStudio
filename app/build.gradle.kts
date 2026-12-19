@@ -4,6 +4,29 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val u2netpModel = layout.buildDirectory.file("generated/u2netp/u2netp.onnx")
+val downloadU2netpModel by tasks.registering {
+    outputs.file(u2netpModel)
+    doLast {
+        val output = u2netpModel.get().asFile
+        output.parentFile.mkdirs()
+        val url = uri("https://huggingface.co/Heliosoph/u2net-onnx/resolve/main/u2netp.onnx")
+            .toURL()
+        val connection = url.openConnection().apply {
+            connectTimeout = 30_000
+            readTimeout = 120_000
+        }
+        val bytes = connection.getInputStream().use { it.readBytes() }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes).joinToString("") { "%02x".format(it) }
+        check(digest == "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8") {
+            "U2NetP model checksum mismatch: $digest"
+        }
+        output.writeBytes(bytes)
+        println("Verified U2NetP model: ${bytes.size} bytes, SHA-256 $digest")
+    }
+}
+
 android {
     namespace = "com.stockyui.studio"
     compileSdk = 34
@@ -16,14 +39,14 @@ android {
         versionName = "1.0.0"
     }
 
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/u2netp"))
+
     buildTypes {
         debug {
-            // The optional PC bridge currently uses HTTP on a trusted private LAN.
             manifestPlaceholders["allowCleartextTraffic"] = "true"
         }
         release {
             isMinifyEnabled = false
-            // Production builds must use HTTPS for remote bridge connections.
             manifestPlaceholders["allowCleartextTraffic"] = "false"
         }
     }
@@ -39,6 +62,10 @@ android {
     }
 }
 
+tasks.named("preBuild").configure {
+    dependsOn(downloadU2netpModel)
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
     implementation(composeBom)
@@ -50,16 +77,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.5")
 
-    // Offline AI background removal (100% free & open source)
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
-
-    // EXIF/IPTC metadata preservation
     implementation("androidx.exifinterface:exifinterface:1.3.7")
-
-    // Free SFTP/FTPS uploaders for stock agencies
     implementation("com.github.mwiede:jsch:0.2.19")
     implementation("commons-net:commons-net:3.11.1")
-
-    // Coroutines for non-blocking processing
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

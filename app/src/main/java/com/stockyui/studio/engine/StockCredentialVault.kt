@@ -78,11 +78,6 @@ object StockCredentialVault {
         }
     }
 
-    /** Removes one encrypted local preference, e.g. a user's own AI API key. */
-    fun clearValue(context: Context, name: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).commit()
-    }
-
     /** Removes all locally stored credentials and server pins for one stock provider. */
     fun clearAgency(context: Context, agencyName: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -40,7 +40,7 @@ Check the connection from the phone's browser by opening `http://PC-IP:8765/heal
 - The token protects the processing endpoint. Anyone with the token and LAN access can submit images for processing.
 - The app sends the image directly to the PC; the server does not save uploaded files.
 - The PC firewall may ask permission for Python on private networks. Allow private-network access only.
-- Use a trusted Wi-Fi network. The current Android HTTP bridge uses local-network HTTP rather than TLS.
+- Use a trusted Wi-Fi network. The Debug Android build permits HTTP for this private-LAN bridge. Release builds disable cleartext traffic; configure HTTPS/TLS before connecting a Release build to the bridge.
 
 ## Notes
 

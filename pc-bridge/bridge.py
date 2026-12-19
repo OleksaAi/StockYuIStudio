@@ -67,6 +67,9 @@ def main():
     if not args.token:
         parser.error("Provide --token or set STOCKYUI_BRIDGE_TOKEN.")
 
+    global ACCESS_TOKEN, MODEL_NAME
+    ACCESS_TOKEN = args.token
+    MODEL_NAME = args.model
     os.environ["STOCKYUI_BRIDGE_TOKEN"] = args.token
     os.environ["STOCKYUI_MODEL"] = args.model
 

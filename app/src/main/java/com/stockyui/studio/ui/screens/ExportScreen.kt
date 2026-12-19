@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.SftpUploader
 import com.stockyui.studio.engine.StudioState
+import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.engine.UltraExportEngine
 import com.stockyui.studio.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,14 @@ fun ExportScreen(state: StudioState) {
 
     var asPngLossless by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        SftpUploader.defaultAgencies.forEach { agency ->
+            state.stockHosts[agency.name] = StockCredentialVault.read(context, "host:${agency.name}").ifBlank { agency.host }
+            state.stockUsernames[agency.name] = StockCredentialVault.read(context, "user:${agency.name}")
+            state.stockPasswords[agency.name] = StockCredentialVault.read(context, "pass:${agency.name}")
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -155,21 +164,30 @@ fun ExportScreen(state: StudioState) {
                     Text(agency.name, color = SandAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     OutlinedTextField(
                         value = state.stockHosts[agency.name] ?: agency.host,
-                        onValueChange = { state.stockHosts[agency.name] = it },
+                        onValueChange = {
+                            state.stockHosts[agency.name] = it
+                            StockCredentialVault.save(context, "host:${agency.name}", it)
+                        },
                         label = { Text("Сервер / Host", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = state.stockUsernames[agency.name].orEmpty(),
-                        onValueChange = { state.stockUsernames[agency.name] = it },
+                        onValueChange = {
+                            state.stockUsernames[agency.name] = it
+                            StockCredentialVault.save(context, "user:${agency.name}", it)
+                        },
                         label = { Text("Логін / ID", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = state.stockPasswords[agency.name].orEmpty(),
-                        onValueChange = { state.stockPasswords[agency.name] = it },
+                        onValueChange = {
+                            state.stockPasswords[agency.name] = it
+                            StockCredentialVault.save(context, "pass:${agency.name}", it)
+                        },
                         label = { Text("Пароль", fontSize = 11.sp) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),

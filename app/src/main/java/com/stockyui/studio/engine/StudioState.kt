@@ -58,11 +58,10 @@ class StudioState {
         redoStack.clear()
         syncHistoryFlags()
         report = QualityInspector.analyze(bitmap)
-        if (metaTitle.isBlank()) {
-            metaTitle = "Minimalist commercial studio photograph"
-            metaDescription = "Clean high-resolution stock photograph ready for commercial use."
-            metaKeywords = "minimal, studio, clean, commercial, photography, background, bright, modern, copy space, editorial"
-        }
+        // Never insert generic stock metadata. Metadata is generated only after analyzing this exact photo.
+        metaTitle = ""
+        metaDescription = ""
+        metaKeywords = ""
         statusMessage = "Фото завантажено: ${bitmap.width}×${bitmap.height} px"
     }
 

@@ -41,6 +41,7 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
             state.stockHosts[agency.name] = StockCredentialVault.read(context, "host:${agency.name}").ifBlank { agency.host }
             state.stockUsernames[agency.name] = StockCredentialVault.read(context, "user:${agency.name}")
             state.stockPasswords[agency.name] = StockCredentialVault.read(context, "pass:${agency.name}")
+            state.stockHostKeys[agency.name] = StockCredentialVault.read(context, "known_hosts:${agency.name}")
         }
     }
 
@@ -196,7 +197,7 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
                 }
 
                 Text(
-                    "Облікові дані вводяться окремо для кожного стоку. FTP передає логін і пароль без шифрування — використовуй лише довірену мережу.",
+                    "FTP для цих профілів заблоковано: він не шифрує логін, пароль і фото. Для SFTP обов’язково встав перевірений рядок known_hosts від офіційної підтримки стоку; невідомі ключі автоматично не приймаються. FTPS перевіряє TLS-сертифікат і ім’я сервера.",
                     color = CreamText.copy(alpha = 0.72f),
                     fontSize = 11.sp
                 )
@@ -222,6 +223,18 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (agency.protocol == "SFTP") {
+                        OutlinedTextField(
+                            value = state.stockHostKeys[agency.name].orEmpty(),
+                            onValueChange = {
+                                state.stockHostKeys[agency.name] = it
+                                StockCredentialVault.save(context, "known_hosts:${agency.name}", it)
+                            },
+                            label = { Text("Перевірений SSH known_hosts рядок", fontSize = 11.sp) },
+                            supportingText = { Text("Встав повний рядок з офіційного джерела; не використовуй ключі з неперевірених сайтів.") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedTextField(
                         value = state.stockPasswords[agency.name].orEmpty(),
                         onValueChange = {
@@ -255,7 +268,8 @@ fun ExportScreen(state: StudioState, onPickMetadataPhoto: () -> Unit) {
                                 val dest = agency.copy(
                                     host = state.stockHosts[agency.name] ?: agency.host,
                                     username = state.stockUsernames[agency.name].orEmpty().trim(),
-                                    password = state.stockPasswords[agency.name].orEmpty()
+                                    password = state.stockPasswords[agency.name].orEmpty(),
+                                    knownHostsEntry = state.stockHostKeys[agency.name].orEmpty()
                                 )
                                 val res = SftpUploader.uploadFile(file, dest)
                                 results += if (res.isSuccess) "${agency.name}: ✅" else "${agency.name}: ❌ ${res.exceptionOrNull()?.message}"

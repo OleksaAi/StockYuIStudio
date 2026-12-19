@@ -19,9 +19,10 @@ data class StockDestination(
 )
 
 /**
- * Uploads original files to contributor upload inboxes.
- * FTP endpoints transmit credentials without encryption; use only on a trusted
- * private network. FTPS and SFTP are preferred whenever a stock supports them.
+ * Secure upload transport.
+ * Plain FTP is intentionally disabled because it exposes credentials and image data.
+ * SFTP fails closed unless a trusted host key is available in the SSH known_hosts store.
+ * FTPS uses the platform TLS trust store and protected data channel.
  */
 object SftpUploader {
     val defaultAgencies = listOf(
@@ -43,7 +44,7 @@ object SftpUploader {
                 when (dest.protocol.uppercase()) {
                     "SFTP" -> uploadSftp(file, dest)
                     "FTPS" -> uploadFtps(file, dest)
-                    "FTP" -> uploadFtp(file, dest)
+                    "FTP" -> error("Незашифрований FTP вимкнено: він передає логін, пароль і фото відкритим каналом. Використай FTPS або SFTP з перевіреним ключем сервера.")
                     else -> error("Невідомий протокол: ${dest.protocol}")
                 }
             }
@@ -52,9 +53,9 @@ object SftpUploader {
     private fun uploadSftp(file: File, dest: StockDestination) {
         val session = JSch().getSession(dest.username, dest.host, dest.port).apply {
             setPassword(dest.password)
-            // The contributor endpoint is configured by the account owner.
-            // Production deployments should pin the server host key fingerprint.
-            setConfig("StrictHostKeyChecking", "no")
+            // Fail closed: never accept an unknown SSH host key automatically.
+            // The key must be provisioned in the app's known_hosts store before upload.
+            setConfig("StrictHostKeyChecking", "yes")
             connect(20_000)
         }
         try {
@@ -91,22 +92,4 @@ object SftpUploader {
         }
     }
 
-    private fun uploadFtp(file: File, dest: StockDestination) {
-        val client = FTPClient()
-        client.connectTimeout = 20_000
-        client.defaultTimeout = 20_000
-        client.setDataTimeout(60_000)
-        client.connect(dest.host, dest.port)
-        try {
-            check(client.login(dest.username, dest.password)) { "FTP login failed: ${client.replyString}" }
-            client.enterLocalPassiveMode()
-            client.setFileType(FTP.BINARY_FILE_TYPE)
-            file.inputStream().use {
-                check(client.storeFile(file.name, it)) { "FTP upload failed: ${client.replyString}" }
-            }
-            check(client.logout()) { "FTP logout failed." }
-        } finally {
-            client.disconnect()
-        }
-    }
 }

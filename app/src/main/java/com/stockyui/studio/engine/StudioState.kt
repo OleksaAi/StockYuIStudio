@@ -53,6 +53,7 @@ class StudioState {
     val stockHosts = mutableStateMapOf<String, String>()
     val stockUsernames = mutableStateMapOf<String, String>()
     val stockPasswords = mutableStateMapOf<String, String>()
+    val stockHostKeys = mutableStateMapOf<String, String>()
 
     val chatLog = mutableStateListOf(
         "Вітаю в Stock YuI Studio! Завантаж фото — я оціню 8 параметрів модератора або виконаю команду: auto, light, sharp, wb, levels, white, denoise, undo."

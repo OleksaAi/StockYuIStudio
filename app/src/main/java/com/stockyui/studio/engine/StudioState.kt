@@ -154,9 +154,8 @@ class StudioState {
         if (cmd.isBlank()) return
         chatLog.add("Ти: $raw")
         when {
-            cmd.contains("auto") || cmd.contains("авто") -> {
-                applyAutoFix("auto")
-                chatLog.add("Бот: Готово! Застосовано автообробку (світло, ББ, рівні, різкість). Новий бал: ${report?.score ?: "—"}/100.")
+            cmd.contains("auto") || cmd.contains("авто") || cmd.contains("покращ") || cmd.contains("кращ") || cmd.contains("stock") || cmd.contains("сток") -> {
+                applyOfflineExpert(raw)
             }
             cmd.contains("white") || cmd.contains("біл") -> {
                 applyAutoFix("white_bg")
@@ -190,9 +189,28 @@ class StudioState {
                 chatLog.add("Бот: Для чистого видалення фону (без «з’їдання» білого) перейди у вкладку GIMP → ONNX AI або ПК Wi-Fi BiRefNet.")
             }
             else -> {
-                chatLog.add("Бот: Спробуй команду: auto, light, sharp, wb, levels, white, denoise, bg або undo.")
+                if (originalFullBitmap != null) {
+                    applyOfflineExpert(raw)
+                } else {
+                    chatLog.add("Лев: Спочатку обери фото. Я працюю локально на пристрої — API-ключ та інтернет для базового аналізу не потрібні.")
+                }
             }
         }
+    }
+
+
+    private suspend fun applyOfflineExpert(request: String) {
+        val bitmap = originalFullBitmap
+        if (bitmap == null) {
+            chatLog.add("Лев: Спочатку обери фото — тоді я зможу проаналізувати саме його.")
+            return
+        }
+        val advice = withContext(Dispatchers.Default) {
+            OfflinePhotoExpert.suggest(bitmap, params, request)
+        }
+        updateParams(advice.params, recordHistory = true)
+        chatLog.add("Лев: ${advice.message}")
+        statusMessage = "Лев: локальна рекомендація застосована. Її можна скасувати."
     }
 
     /** Replaces preview with an AI cutout result (from ONNX or PC Wi-Fi bridge). */

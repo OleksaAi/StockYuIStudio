@@ -140,6 +140,13 @@ fun GimpScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = state.pcBridgeToken,
+                    onValueChange = { state.pcBridgeToken = it },
+                    label = { Text("Ключ доступу до ПК", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         enabled = state.originalFullBitmap != null && !state.isBusy,
@@ -168,13 +175,13 @@ fun GimpScreen(
                         Text("ONNX AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
-                        enabled = state.originalFullBitmap != null && !state.isBusy,
+                        enabled = state.originalFullBitmap != null && !state.isBusy && state.pcBridgeToken.isNotBlank(),
                         onClick = {
                             val src = state.renderFullResolution() ?: return@Button
                             scope.launch {
                                 state.isBusy = true
-                                workingMsg = "Надсилаю фото на ПК BiRefNet..."
-                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg)
+                                workingMsg = "Надсилаю фото на ПК AI Bridge..."
+                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg, state.pcBridgeToken)
                                     .onSuccess { res ->
                                         state.replaceWithCutout(res, "Фон видалено на ПК через BiRefNet!")
                                         workingMsg = "Готово! Отримано вирізку з ПК BiRefNet"

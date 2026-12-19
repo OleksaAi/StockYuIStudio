@@ -63,7 +63,7 @@ class BackgroundRemover(private val context: Context) {
                     model.run(mapOf(model.inputNames.first() to tensor)).use { result ->
                         @Suppress("UNCHECKED_CAST")
                         val output = result[0].value as Array<Array<Array<FloatArray>>>
-                        output[0][0].copyOf()
+                        output[0][0][0].copyOf()
                     }
                 } finally {
                     tensor.close()

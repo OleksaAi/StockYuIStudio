@@ -29,8 +29,10 @@ data class InspectionReport(
 object QualityInspector {
     fun analyze(bitmap: Bitmap): InspectionReport {
         val mp = (bitmap.width.toDouble() * bitmap.height.toDouble()) / 1_000_000.0
-        val sw = 240
-        val sh = max(120, ((bitmap.height.toFloat() / bitmap.width) * sw).toInt())
+        // Bound both dimensions: extreme panoramas must not allocate huge analysis buffers.
+        val scale = min(240f / bitmap.width, 240f / bitmap.height)
+        val sw = max(3, (bitmap.width * scale).toInt())
+        val sh = max(3, (bitmap.height * scale).toInt())
         val scaled = Bitmap.createScaledBitmap(bitmap, sw, sh, true)
         val pixels = IntArray(sw * sh)
         scaled.getPixels(pixels, 0, sw, 0, 0, sw, sh)

@@ -63,7 +63,15 @@ class BackgroundRemover(private val context: Context) {
                     model.run(mapOf(model.inputNames.first() to tensor)).use { result ->
                         @Suppress("UNCHECKED_CAST")
                         val output = result[0].value as Array<Array<Array<FloatArray>>>
-                        output[0][0][0].copyOf()
+                        val rows = output[0][0]
+                        check(rows.size == MODEL_SIZE && rows.all { it.size == MODEL_SIZE }) {
+                            "U2NetP повернула маску неочікуваного розміру: ${rows.size} рядків."
+                        }
+                        FloatArray(MODEL_SIZE * MODEL_SIZE).also { flattened ->
+                            rows.forEachIndexed { rowIndex, row ->
+                                row.copyInto(flattened, destinationOffset = rowIndex * MODEL_SIZE)
+                            }
+                        }
                     }
                 } finally {
                     tensor.close()

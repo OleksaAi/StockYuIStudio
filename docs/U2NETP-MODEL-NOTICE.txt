@@ -1,0 +1,12 @@
+U²-Net / U²-NetP model attribution
+
+Model: u2netp.onnx
+Source: https://huggingface.co/Heliosoph/u2net-onnx
+Upstream project: https://github.com/xuebinqin/U-2-Net
+Model license: Apache License 2.0
+Model SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+
+The model is downloaded during the Android build from the source above and its SHA-256 is checked before packaging. The model is executed locally on the Android device; no photo is uploaded for ONNX inference.
+
+The Apache License 2.0 text is available at:
+https://www.apache.org/licenses/LICENSE-2.0

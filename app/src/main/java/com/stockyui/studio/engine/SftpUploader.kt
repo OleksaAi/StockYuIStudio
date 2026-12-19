@@ -15,7 +15,8 @@ data class StockDestination(
     val host: String,
     val port: Int,
     val username: String = "",
-    val password: String = ""
+    val password: String = "",
+    val knownHostsEntry: String = ""
 )
 
 /**
@@ -51,7 +52,13 @@ object SftpUploader {
         }
 
     private fun uploadSftp(file: File, dest: StockDestination) {
-        val session = JSch().getSession(dest.username, dest.host, dest.port).apply {
+        require(dest.knownHostsEntry.isNotBlank()) {
+            "Для SFTP спочатку додай перевірений рядок ключа сервера (known_hosts). Отримуй його лише з офіційної документації або підтримки фотостоку."
+        }
+        val jsch = JSch().apply {
+            setKnownHosts(dest.knownHostsEntry.byteInputStream(Charsets.UTF_8))
+        }
+        val session = jsch.getSession(dest.username, dest.host, dest.port).apply {
             setPassword(dest.password)
             // Fail closed: never accept an unknown SSH host key automatically.
             // The key must be provisioned in the app's known_hosts store before upload.
@@ -76,6 +83,7 @@ object SftpUploader {
         client.connectTimeout = 20_000
         client.defaultTimeout = 20_000
         client.setDataTimeout(60_000)
+        client.setEndpointCheckingEnabled(true)
         client.connect(dest.host, dest.port)
         try {
             check(client.login(dest.username, dest.password)) { "FTPS login failed: ${client.replyString}" }

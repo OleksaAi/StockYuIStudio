@@ -1,5 +1,7 @@
 package com.stockyui.studio.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,11 +26,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockyui.studio.engine.BackgroundRemover
+import com.stockyui.studio.engine.BackgroundRemover.ModelPreset
 import com.stockyui.studio.engine.ImageProcessor
 import com.stockyui.studio.engine.StudioState
-import com.stockyui.studio.engine.StockCredentialVault
 import com.stockyui.studio.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Composable
 fun GimpScreen(
@@ -39,10 +48,6 @@ fun GimpScreen(
     val context = LocalContext.current
     val bgRemover = remember(context) { BackgroundRemover(context) }
     DisposableEffect(bgRemover) { onDispose { bgRemover.close() } }
-    LaunchedEffect(Unit) {
-        state.pcBridgeUrl = StockCredentialVault.read(context, "pc_bridge_url").ifBlank { state.pcBridgeUrl }
-        state.pcBridgeToken = StockCredentialVault.read(context, "pc_bridge_token")
-    }
 
     var eyedropperActive by remember { mutableStateOf(false) }
     var workingMsg by remember { mutableStateOf<String?>(null) }
@@ -140,21 +145,9 @@ fun GimpScreen(
                 }
                 OutlinedTextField(
                     value = state.pcBridgeUrl,
-                    onValueChange = {
-                        state.pcBridgeUrl = it
-                        StockCredentialVault.save(context, "pc_bridge_url", it)
-                    },
+                    onValueChange = { state.pcBridgeUrl = it },
                     label = { Text("ПК Wi-Fi місток (BiRefNet)", fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = state.pcBridgeToken,
-                    onValueChange = {
-                        state.pcBridgeToken = it
-                        StockCredentialVault.save(context, "pc_bridge_token", it)
-                    },
-                    label = { Text("Ключ доступу до ПК", fontSize = 11.sp) },
+                    placeholder = { Text("http://192.168.x.x:8765", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -166,16 +159,24 @@ fun GimpScreen(
                             scope.launch {
                                 state.isBusy = true
                                 workingMsg = "Запуск локального ONNX ISNet..."
-                                val loaded = bgRemover.loadModel("isnet-general-use.onnx")
-                                if (!loaded) {
-                                    workingMsg = "Файл isnet-general-use.onnx не знайдено в assets/ — використай ПК Wi-Fi місток нижче."
-                                } else {
-                                    bgRemover.removeBackgroundOnnx(src, state.cutoutWhiteBg)
-                                        .onSuccess { res ->
-                                            state.replaceWithCutout(res, "Фон чисто видалено через ONNX!")
-                                            workingMsg = "Фон видалено через локальний ONNX AI"
-                                        }
-                                        .onFailure { workingMsg = it.message }
+                                runCatching {
+                                    if (!bgRemover.isReady()) {
+                                        val localModel = File(context.filesDir, ModelPreset.ISNET_GENERAL.assetName)
+                                        bgRemover.loadModel(
+                                            preset = ModelPreset.ISNET_GENERAL,
+                                            localFile = if (localModel.exists()) localModel else null
+                                        )
+                                    }
+                                    bgRemover.removeBackground(
+                                        original = src,
+                                        pureWhiteBackground = state.cutoutWhiteBg,
+                                        decontaminateEdges = true
+                                    )
+                                }.onSuccess { res ->
+                                    state.replaceWithCutout(res, "Фон чисто видалено через ONNX!")
+                                    workingMsg = "Фон видалено через локальний ONNX AI"
+                                }.onFailure { err ->
+                                    workingMsg = "Модель isnet-general-use.onnx не знайдено в assets/ чи пам’яті — використай ПК Wi-Fi місток. (${err.message})"
                                 }
                                 state.isBusy = false
                             }
@@ -186,13 +187,13 @@ fun GimpScreen(
                         Text("ONNX AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
-                        enabled = state.originalFullBitmap != null && !state.isBusy && state.pcBridgeToken.isNotBlank(),
+                        enabled = state.originalFullBitmap != null && !state.isBusy,
                         onClick = {
                             val src = state.renderFullResolution() ?: return@Button
                             scope.launch {
                                 state.isBusy = true
-                                workingMsg = "Надсилаю фото на ПК AI Bridge..."
-                                bgRemover.sendToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg, state.pcBridgeToken)
+                                workingMsg = "Надсилаю фото на ПК BiRefNet..."
+                                sendBitmapToPcBridge(src, state.pcBridgeUrl, state.cutoutWhiteBg)
                                     .onSuccess { res ->
                                         state.replaceWithCutout(res, "Фон видалено на ПК через BiRefNet!")
                                         workingMsg = "Готово! Отримано вирізку з ПК BiRefNet"
@@ -258,6 +259,59 @@ fun GimpScreen(
                 EditorSlider("Вирівнювання (°)", p.straightenDeg, -15f..15f) { v -> scope.launch { state.updateParams(p.copy(straightenDeg = v), false) } }
             }
         }
+    }
+}
+
+private suspend fun sendBitmapToPcBridge(
+    bitmap: Bitmap,
+    baseUrl: String,
+    whiteBackground: Boolean
+): Result<Bitmap> = withContext(Dispatchers.IO) {
+    runCatching {
+        val cleanUrl = baseUrl.trim().trimEnd('/')
+        require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
+            "Вкажи повну адресу ПК, наприклад http://192.168.1.50:8765"
+        }
+
+        val boundary = "----StockYuI${System.currentTimeMillis()}"
+        val lineEnd = "\r\n"
+        val pngStream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, pngStream)
+        val imageBytes = pngStream.toByteArray()
+
+        val conn = (URL("$cleanUrl/remove-bg").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8000
+            readTimeout = 120000
+            doOutput = true
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+
+        DataOutputStream(conn.outputStream).use { out ->
+            val bgMode = if (whiteBackground) "white" else "transparent"
+            out.writeBytes("--$boundary$lineEnd")
+            out.writeBytes("Content-Disposition: form-data; name=\"bg\"$lineEnd$lineEnd")
+            out.writeBytes("$bgMode$lineEnd")
+
+            out.writeBytes("--$boundary$lineEnd")
+            out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"photo.png\"$lineEnd")
+            out.writeBytes("Content-Type: image/png$lineEnd$lineEnd")
+            out.write(imageBytes)
+            out.writeBytes("$lineEnd--$boundary--$lineEnd")
+            out.flush()
+        }
+
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val errText = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "HTTP $code"
+            conn.disconnect()
+            error("Сервер ПК повернув помилку ($code): $errText")
+        }
+
+        val resultBytes = conn.inputStream.use { it.readBytes() }
+        conn.disconnect()
+        BitmapFactory.decodeByteArray(resultBytes, 0, resultBytes.size)
+            ?: error("Не вдалося декодувати відповідь зображення від ПК")
     }
 }
 

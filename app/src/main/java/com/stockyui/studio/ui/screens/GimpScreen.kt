@@ -2,6 +2,9 @@ package com.stockyui.studio.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +54,34 @@ fun GimpScreen(
 
     var eyedropperActive by remember { mutableStateOf(false) }
     var workingMsg by remember { mutableStateOf<String?>(null) }
+    var hasLocalModel by remember(context) {
+        mutableStateOf(File(context.filesDir, ModelPreset.ISNET_GENERAL.assetName).exists())
+    }
+
+    val onnxPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            state.isBusy = true
+            workingMsg = "Копіюю модель isnet-general-use.onnx..."
+            runCatching {
+                val target = File(context.filesDir, ModelPreset.ISNET_GENERAL.assetName)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("Не вдалося відкрити файл")
+                }
+                target
+            }.onSuccess {
+                hasLocalModel = true
+                workingMsg = "Модель збережено! Тепер натисни ONNX AI."
+            }.onFailure { err ->
+                workingMsg = "Помилка імпорту моделі: ${err.message}"
+            }
+            state.isBusy = false
+        }
+    }
 
     val p = state.params
     val preview = state.editedPreviewBitmap
@@ -176,7 +207,7 @@ fun GimpScreen(
                                     state.replaceWithCutout(res, "Фон чисто видалено через ONNX!")
                                     workingMsg = "Фон видалено через локальний ONNX AI"
                                 }.onFailure { err ->
-                                    workingMsg = "Модель isnet-general-use.onnx не знайдено в assets/ чи пам’яті — використай ПК Wi-Fi місток. (${err.message})"
+                                    workingMsg = "Модель isnet-general-use.onnx не знайдено в assets/ чи пам’яті — імпортуй її кнопкою нижче або використай ПК Wi-Fi місток. (${err.message})"
                                 }
                                 state.isBusy = false
                             }
@@ -207,6 +238,18 @@ fun GimpScreen(
                     ) {
                         Text("ПК Wi-Fi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+                OutlinedButton(
+                    enabled = !state.isBusy,
+                    onClick = { onnxPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (hasLocalModel) "✓ Модель ONNX завантажено (оновити)" else "Імпортувати isnet-general-use.onnx",
+                        color = SandAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

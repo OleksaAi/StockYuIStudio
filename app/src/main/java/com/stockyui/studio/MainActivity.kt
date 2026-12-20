@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                                 Triple("home", "Меню", Icons.Default.GridView),
                                 Triple("analyze", "Аналіз", Icons.Default.Visibility),
                                 Triple("gimp", "GIMP", Icons.Default.Tune),
-                                Triple("inspire", "Ідеї", Icons.Default.AutoAwesome),
+                                Triple("inspire", "Lab", Icons.Default.AutoAwesome),
                                 Triple("export", "Стоки", Icons.Default.CloudUpload),
                             )
                             tabs.forEach { (id, label, icon) ->
@@ -92,7 +92,12 @@ class MainActivity : ComponentActivity() {
                                 state = studioState,
                                 onPickPhoto = { pickPhotoLauncher.launch("image/*") }
                             )
-                            "inspire" -> InspireScreen()
+                            "inspire" -> InspireScreen(
+                                studioState = studioState,
+                                onPickPhoto = { pickPhotoLauncher.launch("image/*") },
+                                onOpenEditor = { currentTab = "gimp" },
+                                onOpenExport = { currentTab = "export" }
+                            )
                             "export" -> ExportScreen(state = studioState)
                         }
                     }
